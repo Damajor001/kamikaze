@@ -218,3 +218,10 @@ textarea{resize:vertical;min-height:60px}
 .details{white-space:pre-wrap;color:#d8d2cb;margin:0 0 10px}
 .notelbl{display:grid;gap:6px;text-align:left;font:600 13px var(--body);margin-top:10px}
 #tcancelbtn,#toqueue{width:100%;margin-top:10px}
+
+/* logo mark */
+.mark{display:block;width:clamp(96px,30vw,132px);height:auto;margin:0 auto 6px;position:relative;filter:drop-shadow(0 0 26px #ff5a1470);animation:markglow 2.6s ease-in-out infinite alternate}
+@keyframes markglow{from{filter:drop-shadow(0 0 14px #ff5a1450);transform:scale(.97)}to{filter:drop-shadow(0 0 30px #ff5a1499);transform:scale(1.03)}}
+.auth .logo,.auth .tag{text-align:center}
+.brand{display:inline-flex;align-items:center;gap:6px}
+.bmark{width:26px;height:26px;-webkit-text-fill-color:initial}

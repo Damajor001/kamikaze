@@ -114,7 +114,7 @@ function shell(inner, active) {
   const badgeId = { inbox: 'ibadge', dare: 'dbadge', teams: 'tbadge' };
   return `
   <header class="top">
-    <a href="#/" class="brand">KAMIKAZE</a>
+    <a href="#/" class="brand"><img class="bmark" src="./icons/mark.svg" alt="">KAMIKAZE</a>
     <div class="stats">
       <span class="stat"><b id="nerve">${me?.nerve ?? '–'}</b><small>NERVE</small></span>
       <span class="stat"><b>${me?.streak ?? 0}</b><small>STREAK</small></span>
@@ -150,6 +150,7 @@ function viewAuth(mode = 'in') {
   app.innerHTML = `
   <section class="auth">
     <div class="ember-bg" aria-hidden="true"></div>
+    <img class="mark" src="./icons/mark.svg" alt="" width="120" height="120">
     <h1 class="logo">KAMIKAZE</h1>
     <p class="tag">Commit. Then risk losing it.</p>
     <div class="seg"><button data-m="in" class="${mode === 'in' ? 'on' : ''}">Sign in</button><button data-m="up" class="${mode === 'up' ? 'on' : ''}">Sign up</button></div>
