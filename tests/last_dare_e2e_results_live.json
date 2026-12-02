@@ -1,6 +1,6 @@
 {
   "base": "https://damajor001.github.io/kamikaze/",
-  "at": "2026-12-02T07:12:31.429Z",
+  "at": "2026-12-02T08:18:26.956Z",
   "results": [
     {
       "name": "3 users signed in at 100 Nerve",
@@ -8,14 +8,14 @@
       "detail": ""
     },
     {
-      "name": "Dare + Ranks tabs present",
+      "name": "Dare tab present, leaderboard linked from it",
       "ok": true,
       "detail": ""
     },
     {
       "name": "A sent dare by name search, stake held (90)",
       "ok": true,
-      "detail": "RAGE-25"
+      "detail": "EMBER-47"
     },
     {
       "name": "B sees Dare inbox badge 1",
@@ -65,7 +65,7 @@
     {
       "name": "AI advisory visible to challenger",
       "ok": true,
-      "detail": "AI: doubts it\n      Code RAGE-25 not readable and task not shown. The photo shows abstract green shapes, not a person performing squats.Advisory only. The challenger decides."
+      "detail": "AI: doubts it\n      Code EMBER-47 not readable and task not shown. The photo shows abstract green shapes, not a person performing squats.Advisory only. The challenger decides."
     },
     {
       "name": "reject disabled without a reason",
@@ -85,7 +85,7 @@
     {
       "name": "A sees DECLINED without reload (realtime/polling)",
       "ok": true,
-      "detail": "2.6 s"
+      "detail": "2.1 s"
     },
     {
       "name": "decline refunded A (90)",
@@ -120,7 +120,7 @@
     {
       "name": "C can only read its own dare via REST",
       "ok": true,
-      "detail": "[{\"id\":\"181a96bd-28c2-4d64-ab44-45f93508924c\",\"task\":\"E2E: handstand 10s\"}]"
+      "detail": "[{\"id\":\"428821ec-d44e-4a64-bd2f-f98b993cf35a\",\"task\":\"E2E: handstand 10s\"}]"
     },
     {
       "name": "leaderboard: B ranked 1 with 1 survived, 1 KIA",
@@ -130,7 +130,7 @@
     {
       "name": "Wall of KIA shows task + challenger, no photos",
       "ok": true,
-      "detail": "KIAWed, Dec 2, 07:12 AM E2E: handstand 10sDared by Tester c"
+      "detail": "KIAWed, Dec 2, 08:18 AM E2E: handstand 10sDared by Tester c"
     },
     {
       "name": "public profile shows Dare me button for others",

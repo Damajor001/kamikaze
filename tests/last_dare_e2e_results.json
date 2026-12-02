@@ -1,6 +1,6 @@
 {
-  "base": "http://localhost:4173/",
-  "at": "2026-12-02T08:10:28.597Z",
+  "base": "https://damajor001.github.io/kamikaze/",
+  "at": "2026-12-02T08:18:26.956Z",
   "results": [
     {
       "name": "3 users signed in at 100 Nerve",
@@ -15,7 +15,7 @@
     {
       "name": "A sent dare by name search, stake held (90)",
       "ok": true,
-      "detail": "RAZOR-58"
+      "detail": "EMBER-47"
     },
     {
       "name": "B sees Dare inbox badge 1",
@@ -65,7 +65,7 @@
     {
       "name": "AI advisory visible to challenger",
       "ok": true,
-      "detail": "AI: doubts it\n      Code RAZOR-58 not readable and task not shown. The photo shows abstract green shapes, not a person performing squats.Advisory only. The challenger decides."
+      "detail": "AI: doubts it\n      Code EMBER-47 not readable and task not shown. The photo shows abstract green shapes, not a person performing squats.Advisory only. The challenger decides."
     },
     {
       "name": "reject disabled without a reason",
@@ -85,7 +85,7 @@
     {
       "name": "A sees DECLINED without reload (realtime/polling)",
       "ok": true,
-      "detail": "2.2 s"
+      "detail": "2.1 s"
     },
     {
       "name": "decline refunded A (90)",
@@ -120,7 +120,7 @@
     {
       "name": "C can only read its own dare via REST",
       "ok": true,
-      "detail": "[{\"id\":\"94eebe46-0046-4a6f-b8cf-d146005e4fc4\",\"task\":\"E2E: handstand 10s\"}]"
+      "detail": "[{\"id\":\"428821ec-d44e-4a64-bd2f-f98b993cf35a\",\"task\":\"E2E: handstand 10s\"}]"
     },
     {
       "name": "leaderboard: B ranked 1 with 1 survived, 1 KIA",
@@ -130,7 +130,7 @@
     {
       "name": "Wall of KIA shows task + challenger, no photos",
       "ok": true,
-      "detail": "KIAWed, Dec 2, 08:10 AM E2E: handstand 10sDared by Tester c"
+      "detail": "KIAWed, Dec 2, 08:18 AM E2E: handstand 10sDared by Tester c"
     },
     {
       "name": "public profile shows Dare me button for others",

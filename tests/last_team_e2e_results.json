@@ -1,6 +1,6 @@
 {
-  "base": "http://localhost:4173/",
-  "at": "2026-12-02T08:09:10.114Z",
+  "base": "https://damajor001.github.io/kamikaze/",
+  "at": "2026-12-02T08:17:12.074Z",
   "results": [
     {
       "name": "5 tabs: Fuses, Dare, Teams, Inbox, Profile",
@@ -10,7 +10,7 @@
     {
       "name": "A created a team, is admin, sees an 8-char invite code",
       "ok": true,
-      "detail": "94GB2CTQ"
+      "detail": "MHTB3BPS"
     },
     {
       "name": "invite link shows the team name before joining",
@@ -115,7 +115,7 @@
     {
       "name": "pg_cron failed the missed task (resolved_by missed)",
       "ok": true,
-      "detail": "18 s"
+      "detail": "7 s"
     },
     {
       "name": "C sees FAILED, stake lost (97)",
@@ -135,7 +135,7 @@
     {
       "name": "CSV download: header + 2 rows with the right outcomes",
       "ok": true,
-      "detail": "task_title,task_details,member,status,stake,bonus_pct,payout,attempts,max_attempts,deadline,resolved_by,resolved_at,last_review_reason,last_reviewed_by,task_cancelled,created_at,task_id,member_id || E2E: lock the gate,,Tester c,failed,5,20,0,0,1,2026-12-02T08:08:37.893874+00:00,missed,2026-12-02T08:"
+      "detail": "task_title,task_details,member,status,stake,bonus_pct,payout,attempts,max_attempts,deadline,resolved_by,resolved_at,last_review_reason,last_reviewed_by,task_cancelled,created_at,task_id,member_id || E2E: lock the gate,,Tester c,failed,5,20,0,0,1,2026-12-02T08:16:52.239843+00:00,missed,2026-12-02T08:"
     },
     {
       "name": "CSV file name",

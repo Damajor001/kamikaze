@@ -1,9 +1,9 @@
 {
-  "at": "2026-12-02T07:40:36Z",
+  "at": "2026-12-02T08:13:01Z",
   "ai_advisory": {
     "verdict": "pass",
-    "reason": "The photo clearly shows a sheet of paper with the task code written on it, held up to the camera.",
-    "secs": 2.7
+    "reason": "The photo clearly shows a sheet of paper held up with the task code written on it.",
+    "secs": 2.6
   },
   "results": [
     {
@@ -14,7 +14,7 @@
     {
       "name": "REST: A creates a team",
       "ok": true,
-      "detail": "2UGDFL7Y"
+      "detail": "B7TL5QDG"
     },
     {
       "name": "REST: admin promotes B to task manager",
@@ -54,7 +54,7 @@
     {
       "name": "REST: task manager assigns a staked task",
       "ok": true,
-      "detail": "452bed8a-1926-404a-b81c-daf3a3363d92"
+      "detail": "637b962e-095b-44e6-87b8-99ae13f60fcd"
     },
     {
       "name": "REST: non-member cannot accept the task",
@@ -79,7 +79,7 @@
     {
       "name": "storage: C uploads the proof photo",
       "ok": true,
-      "detail": "(200, {'Key': 'team-proofs/89feacb5-b755-49af-a12e-a4b2bcb61085/88e70e1b-b5a6-4278-9836-8dee9001fd1c/c87dd7c0-b1fc-491f-9b89-acde710fd31d.jpg', 'Id': '5f416dbe-d675-43a9-861a-ec291f4c99a0', 'version': '0de5bb7a-0672-482c-920c-5e10e0c8e768'}"
+      "detail": "(200, {'Key': 'team-proofs/89feacb5-b755-49af-a12e-a4b2bcb61085/eba60d92-9e48-41d8-9096-3ee2f7010a7d/a2c04a02-a651-4e29-8aa6-f715971da218.jpg', 'Id': '2d18a641-c9c2-43c1-aac4-0149eb075a0f', 'version': '3451b459-7229-4d9e-a0ee-fd830ef49afc'}"
     },
     {
       "name": "storage: second upload refused (max 1 attempt = 1 object)",
@@ -97,14 +97,34 @@
       "detail": "(400, {'error': 'Task not found'})"
     },
     {
-      "name": "team-proof records the proof -> review; AI advisory stored",
+      "name": "team-proof records the proof -> review",
       "ok": true,
-      "detail": "{'verdict': 'pass', 'reason': 'The photo clearly shows a sheet of paper with the task code written on it, held up to the camera.', 'secs': 2.7}"
+      "detail": "(200, {'ok': True, 'status': 'review', 'proof_id': 'aa7487cb-79cc-4c66-9950-445e29e51e46', 'attempt_no': 1, 'ai_checked': True})"
+    },
+    {
+      "name": "team-proof response to the member carries no AI verdict",
+      "ok": true,
+      "detail": "['ok', 'status', 'proof_id', 'attempt_no', 'ai_checked']"
+    },
+    {
+      "name": "reviewer queue has the proof with note, age and the AI advisory",
+      "ok": true,
+      "detail": "{'verdict': 'pass', 'reason': 'The photo clearly shows a sheet of paper held up with the task code written on it.', 'secs': 2.6}"
     },
     {
       "name": "real AI advisory on a paper photo with the code = pass",
       "ok": true,
-      "detail": "{'verdict': 'pass', 'reason': 'The photo clearly shows a sheet of paper with the task code written on it, held up to the camera.', 'secs': 2.7}"
+      "detail": "{'verdict': 'pass', 'reason': 'The photo clearly shows a sheet of paper held up with the task code written on it.', 'secs': 2.6}"
+    },
+    {
+      "name": "member cannot open the reviewer queue",
+      "ok": true,
+      "detail": "Only the admin or a task manager can review proof"
+    },
+    {
+      "name": "member cannot read the AI columns of their own proof",
+      "ok": true,
+      "detail": "(403, 'permission denied for table task_proofs')"
     },
     {
       "name": "same photo cannot be submitted twice",
@@ -142,9 +162,9 @@
       "detail": "[]"
     },
     {
-      "name": "REST: reviewer reads the proof row with the note + AI advisory",
+      "name": "REST: member reads own proof row (note, status)",
       "ok": true,
-      "detail": "[{'id': '9f2dc515-8c37-4283-89bd-4ba87a454c70', 'note': 'Paper with the code', 'ai_verdict': 'pass'}]"
+      "detail": "[{'id': 'aa7487cb-79cc-4c66-9950-445e29e51e46', 'note': 'Paper with the code', 'review_status': 'pending'}]"
     },
     {
       "name": "REST: member cannot approve",
@@ -194,7 +214,7 @@
     {
       "name": "REST: reviewer export has the 1 row, approved",
       "ok": true,
-      "detail": "[{'task_id': '452bed8a-1926-404a-b81c-daf3a3363d92', 'task_title': 'Write the task code on a sheet of paper', 'task_details': 'Hold it up to the camera', 'created_at': '2026-12-02T07:39:32.827621+00:00', 'deadline': '2026-12-02T08:39:32+00:"
+      "detail": "[{'task_id': '637b962e-095b-44e6-87b8-99ae13f60fcd', 'task_title': 'Write the task code on a sheet of paper', 'task_details': 'Hold it up to the camera', 'created_at': '2026-12-02T08:11:19.755918+00:00', 'deadline': '2026-12-02T09:11:19+00:"
     },
     {
       "name": "REST: member cannot export",
@@ -229,12 +249,12 @@
     {
       "name": "dashboard: C 1 completed / 2 failed / 1 pending, score 1",
       "ok": true,
-      "detail": "{'user_id': '89feacb5-b755-49af-a12e-a4b2bcb61085', 'display_name': 'Tester c', 'role': 'member', 'score': 1, 'completed': 1, 'failed': 2, 'pending': 1, 'joined_at': '2026-12-02T07:39:30.53849+00:00'}"
+      "detail": "{'user_id': '89feacb5-b755-49af-a12e-a4b2bcb61085', 'display_name': 'Tester c', 'role': 'member', 'score': 1, 'completed': 1, 'failed': 2, 'pending': 1, 'joined_at': '2026-12-02T08:11:17.941534+00:00'}"
     },
     {
       "name": "reviewer queue lists the waiting proof",
       "ok": true,
-      "detail": "[{'id': '1d5405bc-df71-41ba-96e7-07930fba98c4', 'submitted_at': '2026-11-30T07:39:50.786514+00:00'}]"
+      "detail": "[{'id': '13693878-f1e7-4c2b-b42c-6a74803cb14f', 'submitted_at': '2026-11-30T08:11:36.799797+00:00'}]"
     }
   ]
 }
