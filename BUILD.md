@@ -152,6 +152,8 @@ Hosting:
 - **GitHub Pages (LIVE):** https://damajor001.github.io/kamikaze/ — repo https://github.com/Damajor001/kamikaze
   (public). Every push to `main` runs `.github/workflows/pages.yml` (build + deploy); Pages Source = GitHub Actions.
   First deploy: run 46824597150, commit 2441161, success (2026-12-02 01:26 EST). `base: './'` is correct for `/kamikaze/`.
+  Stage 2 deploy: run 46830453382, commit 1bbd5ac, success (2026-12-02 ~02:10 EST); live bundle `index-BPfKcz-N.js` verified.
+- **Cloudflare mirror:** upload the contents of `dist/` (zip with `index.html` at the root).
 - **Netlify (fallback):** `netlify.toml` is included (build `npm run build`, publish `dist`), or drag-drop `dist/`.
 
 ## Tests (`tests/`)
@@ -166,7 +168,12 @@ Last full run 2026-12-02 (Stage 2), all against the live project:
 | **Stage 2 SQL outcomes + RLS** (3 users) | `scripts/sql.sh tests/dare_test.sql` | **46/46** (`last_dare_sql_results.json`): accept, decline, expire unanswered, approve, reject needs a reason, 24 h auto-approve, no proof before deadline, upload grace, proof after deadline, second submission, self-dare, over-balance (send + accept), third-party accept/review, RLS rows + photos, internal fns, inbox counts, leaderboard, Wall of KIA |
 | **Stage 2 REST/storage/edge/pg_cron** (real JWTs) | `python3 tests/dare_rest_test.py setup` → wait ~70 s → `check` | **36/36** (`last_dare_rest_results.json`): one-shot storage policy, photo privacy, edge-function auth, real Groq advisory = **pass** on a paper photo with the code (2.9 s), cron expire / no-proof KIA / 24 h auto-approve |
 | **Stage 2 browser e2e** (3 users A/B/C, fake camera) | `node tests/dare_e2e.mjs <url>` | **28/28**, 0 console errors (`last_dare_e2e_results.json`, `shots/dare-*.png`); live-site run in the table below |
-| Live site smoke / real AI check (Stage 1) | `tests/live_signup.mjs`, `tests/live_check_proof.py` | 6/6, AI pass (Stage 1 run) |
+| **Stage 2 browser e2e on the LIVE site** | `node tests/dare_e2e.mjs https://damajor001.github.io/kamikaze/` | **28/28**, 0 console errors, decline reached the challenger's open screen in 2.6 s via Realtime (`last_dare_e2e_results_live.json`) |
+| Live site smoke (sign-up, manifest, SW) | `node tests/live_signup.mjs https://damajor001.github.io/kamikaze/ <email> <pw>` | 6/6, 0 console errors, re-run after the Stage 2 deploy (`last_live_results.json`) |
+| Real AI check, Burn (Stage 1) | `python3 tests/live_check_proof.py <email> <pw>` | AI pass (Stage 1 run, `last_ai_check.json`) |
+
+After the runs every `kmz-test-*` user was deleted (`tests/delete_test_users.sh`): 0 test users, 0 fuses/proofs/dares, 0 storage
+objects left. One real player account (not a test user) was left untouched.
 
 Run any suite with no proxy env for the browser/REST parts (`env -u HTTPS_PROXY -u HTTP_PROXY ...`); SQL goes through the
 Management API. Test users: `tests/create_test_users.sh` (a, b, c; fetches the secret key via the Management API) →
