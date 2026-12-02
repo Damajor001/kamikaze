@@ -1,0 +1,71 @@
+{
+  "base": "http://localhost:4173/",
+  "results": [
+    {
+      "name": "sign-in screen renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "manifest served",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A signed in, home shows Nerve 100",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fuse lit, code shown big",
+      "ok": true,
+      "detail": "STORM-07"
+    },
+    {
+      "name": "stake held (nerve 75)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "proof uploaded + checked by edge function",
+      "ok": true,
+      "detail": "AI unavailable"
+    },
+    {
+      "name": "proof sent to witness, fuse in review",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B sees witness badge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "witness can load the private proof photo",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A survived via witness, nerve 75+25+5=105",
+      "ok": true,
+      "detail": "105"
+    },
+    {
+      "name": "finish unchecked returns stake, no bonus (nerve 105)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "history lists finished fuses",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no console errors",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "errors": []
+}

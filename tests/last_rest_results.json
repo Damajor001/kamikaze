@@ -1,0 +1,102 @@
+[
+  {
+    "name": "pg_cron burned the expired fuse (no client call)",
+    "ok": true,
+    "detail": "[{'status': 'burned', 'resolved_by': 'burn'}]"
+  },
+  {
+    "name": "burned forfeit visible on A's public profile (to B)",
+    "ok": true,
+    "detail": "[{'stake': 10, 'title': 'Cron burn test', 'burned_at': '2026-12-02T05:21:00.015206+00:00', 'forfeit_note': 'cron forfeit'}]"
+  },
+  {
+    "name": "B cannot read A's fuses",
+    "ok": true,
+    "detail": "(200, [])"
+  },
+  {
+    "name": "anon cannot read fuses",
+    "ok": true,
+    "detail": "(401, {'code': '42501', 'details': None, 'hint': 'Grant the required privileges to the current role with: GRANT SELECT ON public.fuses TO anon;', 'message': 'permission denied for table fuses'})"
+  },
+  {
+    "name": "B cannot read A's non-witness proofs",
+    "ok": true,
+    "detail": "(200, [])"
+  },
+  {
+    "name": "owner can sign/read own proof photo",
+    "ok": true,
+    "detail": "200"
+  },
+  {
+    "name": "B cannot read A's private proof photo",
+    "ok": true,
+    "detail": "(400, {'statusCode': '404', 'error': 'not_found', 'message': 'Object not found', 'code': 'NoSuchKey'})"
+  },
+  {
+    "name": "anon cannot read proof photo",
+    "ok": true,
+    "detail": "400"
+  },
+  {
+    "name": "B cannot upload into A's folder",
+    "ok": true,
+    "detail": "(400, {'statusCode': '403', 'error': 'Unauthorized', 'message': 'new row violates row-level security policy', 'code': 'AccessDenied'})"
+  },
+  {
+    "name": "B cannot update own Nerve directly",
+    "ok": true,
+    "detail": "(403, {'code': '42501', 'details': None, 'hint': 'Grant the required privileges to the current role with: GRANT UPDATE ON public.profiles TO authenticated;', 'message': 'permission denied for table pr"
+  },
+  {
+    "name": "A cannot update fuse status directly",
+    "ok": true,
+    "detail": "(403, {'code': '42501', 'details': None, 'hint': 'Grant the required privileges to the current role with: GRANT UPDATE ON public.fuses TO authenticated;', 'message': 'permission denied for table fuses"
+  },
+  {
+    "name": "direct insert into fuses blocked",
+    "ok": true,
+    "detail": "(403, {'code': '42501', 'details': None, 'hint': 'Grant the required privileges to the current role with: GRANT INSERT ON public.fuses TO authenticated;', 'message': 'permission denied for table fuses"
+  },
+  {
+    "name": "client cannot call internal apply_ai_verdict",
+    "ok": true,
+    "detail": "(403, 'permission denied for function apply_ai_verdict')"
+  },
+  {
+    "name": "client cannot call internal submit_proof_internal",
+    "ok": true,
+    "detail": "(403, 'permission denied for function submit_proof_internal')"
+  },
+  {
+    "name": "client cannot call internal burn_expired",
+    "ok": true,
+    "detail": "(403, 'permission denied for function burn_expired')"
+  },
+  {
+    "name": "client cannot call internal _survive",
+    "ok": true,
+    "detail": "(403, 'permission denied for function _survive')"
+  },
+  {
+    "name": "REST: stake above balance rejected",
+    "ok": true,
+    "detail": "Stake (100000) is more than your Nerve (100)"
+  },
+  {
+    "name": "check-proof refuses unauthenticated calls",
+    "ok": true,
+    "detail": "(401, {'error': 'Not signed in'})"
+  },
+  {
+    "name": "check-proof refuses another user's fuse",
+    "ok": true,
+    "detail": "(400, {'error': 'Fuse not found'})"
+  },
+  {
+    "name": "witness_review on non-proof refused",
+    "ok": true,
+    "detail": "(403, 'Proof not found')"
+  }
+]
