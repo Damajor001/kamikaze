@@ -248,7 +248,7 @@ Last full run 2026-12-02 (Stage 3), all against the live project:
 | Live site smoke (sign-up, manifest, SW) | `node tests/live_signup.mjs https://damajor001.github.io/kamikaze/ <email> <pw>` | 6/6, 0 console errors, after the Stage 3 deploy (`last_live_results.json`) |
 | Real AI check, Burn (Stage 1) | `python3 tests/live_check_proof.py <email> <pw>` | AI pass (Stage 1 run, `last_ai_check.json`) |
 
-Total this run: 359 checks, all passing. After the runs every `kmz-test-*` user was deleted (`tests/delete_test_users.sh`): 0 test users,
+Total this run: 418 checks (incl. the live-site reruns), all passing. After the runs every `kmz-test-*` user was deleted (`tests/delete_test_users.sh`): 0 test users,
 0 fuses/proofs/dares/teams/assignments, 0 storage objects. The one real player account (SKI----) was untouched (Nerve 100).
 
 Run browser/REST parts with no proxy env (`env -u HTTPS_PROXY -u HTTP_PROXY ...`) except where noted; SQL goes through the Management API
