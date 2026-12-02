@@ -83,7 +83,26 @@ async function pendingWitnessCount() {
 }
 
 // ------------------------------------------------------------------ layout
+// A view that finishes loading after the user (or a realtime refresh) has moved to another screen must not
+// paint over it: shell() refuses to build a stale screen, which aborts that view quietly.
+const STALE = new Error('stale view');
+let routeHash = '#/';
+window.addEventListener('unhandledrejection', (e) => { if (e.reason === STALE) e.preventDefault(); });
+// Re-rendering the same screen (a realtime or polling refresh) keeps whatever the user had typed: shell() snapshots
+// text fields of the screen being replaced and puts the text back into the matching empty fields of the new one.
+let paintedHash = null;
+const fieldKey = (el) => el.id || `${el.closest('[data-p]')?.dataset.p || ''}|${el.name || el.className}`;
 function shell(inner, active) {
+  if ((location.hash || '#/') !== routeHash) throw STALE;
+  if (paintedHash === routeHash) {
+    const keep = [...app.querySelectorAll('textarea, input:not([type]), input[type=text], input[type=email], input[type=number]')]
+      .filter((el) => el.value && el.value !== el.defaultValue).map((el) => [fieldKey(el), el.value, document.activeElement === el]);
+    if (keep.length) queueMicrotask(() => keep.forEach(([k, v, focus]) => {
+      const el = [...app.querySelectorAll('textarea, input')].find((x) => fieldKey(x) === k);
+      if (el && (!el.value || el.value === el.defaultValue)) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); if (focus) el.focus(); }
+    }));
+  }
+  paintedHash = routeHash;
   // Five tabs: Witness moved into Inbox; History lives on Fuses + Profile; Ranks on Dare + Profile.
   const tabs = [
     ['#/', 'Fuses', 'home'],
@@ -1522,6 +1541,7 @@ async function viewTeamTask(taskId) {
 async function route() {
   if (!session) return viewAuth();
   const h = location.hash || '#/';
+  routeHash = h;
   try {
     let m;
     if ((m = h.match(/^#\/fuse\/([0-9a-f-]{36})/))) await viewFuse(m[1]);
@@ -1542,6 +1562,7 @@ async function route() {
     else if (h.startsWith('#/profile')) await viewProfile();
     else await viewHome();
   } catch (e) {
+    if (e === STALE) return;
     console.warn(e);
     toast(errMsg(e), 'bad');
   }
