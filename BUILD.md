@@ -93,9 +93,9 @@ Auth config already applied (Management API `PATCH /v1/projects/{ref}/config/aut
 Update `site_url` / `uri_allow_list` if you host elsewhere (e.g. Netlify).
 
 Hosting:
-- **GitHub Pages:** push to `main` of a **public** repo `Damajor001/kamikaze`; `.github/workflows/pages.yml`
-  builds and deploys. One-time: repo Settings → Pages → Source = **GitHub Actions**.
-  URL: `https://damajor001.github.io/kamikaze/`.
+- **GitHub Pages (LIVE):** https://damajor001.github.io/kamikaze/ — repo https://github.com/Damajor001/kamikaze
+  (public). Every push to `main` runs `.github/workflows/pages.yml` (build + deploy); Pages Source = GitHub Actions.
+  First deploy: run 46824597150, commit 2441161, success (2026-12-02 01:26 EST). `base: './'` is correct for `/kamikaze/`.
 - **Netlify (fallback):** `netlify.toml` is included (build `npm run build`, publish `dist`), or drag-drop `dist/`.
 
 ## Tests (`tests/`)
@@ -104,12 +104,17 @@ Hosting:
 |---|---|---|
 | SQL outcome functions + RLS | `tests/outcomes_test.sql` via `scripts/sql.sh` (needs test users) | 26/26 pass (`last_sql_results.json`) |
 | Browser end-to-end (headless Chromium, fake camera) | `node tests/e2e.mjs http://localhost:4173/` after `npm run build && npx vite preview` | 13/13 pass, 0 console errors (`last_e2e_results.json`, `shots/`) |
+| **Live site smoke** (deployed URL): render, manifest, UI sign-up → Nerve 100, service worker, console errors | `node tests/live_signup.mjs https://damajor001.github.io/kamikaze/ <email> <pw>` (no proxy env) | 6/6 pass, 0 console errors, 2026-12-02 (`last_live_results.json`, `shots/live-*.png`) |
+| **Real AI check** (Groq via `check-proof`): light fuse, upload paper photo showing the code, invoke | `python3 tests/live_check_proof.py <email> <pw>` | verdict **pass** in 4.9 s, fuse → survived, reward 12, 2026-12-02 (`last_ai_check.json`) |
 | REST/RLS/storage/edge-function + live pg_cron burn | `python3 tests/rest_rls_test.py light`, push deadline back 11 min by SQL, wait ~60 s, `python3 tests/rest_rls_test.py check <fuse_id>` | 20/20 pass (`last_rest_results.json`) |
 
 Test users: `tests/create_test_users.sh` (admin API, secret key) → run suites → `tests/reset_test_users.sql` →
 delete the users (`DELETE /auth/v1/admin/users/<id>` or `delete from auth.users where email like 'kmz-test-%@example.com'`).
 
-Not yet tested: a real Groq verdict (no key set), a real phone camera, iOS install prompt.
+`GROQ_API_KEY` is set (edge-function secret); a real Groq verdict has been confirmed. Live test user was deleted with the
+admin API after the run (storage object removed first; 0 rows left in auth/profiles/fuses/proofs/storage).
+
+Not yet tested: a real phone camera, iOS install prompt, a negative AI verdict (wrong code / no code) on the live model.
 
 ## Limits (free tiers)
 

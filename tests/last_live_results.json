@@ -1,0 +1,37 @@
+{
+  "base": "https://damajor001.github.io/kamikaze/",
+  "at": "2026-12-02T06:27:35.069Z",
+  "results": [
+    {
+      "name": "page 200",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "sign-in screen renders (logo)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "manifest served",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sign-up lands on home with Nerve 100",
+      "ok": true,
+      "detail": "100"
+    },
+    {
+      "name": "service worker registered",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no console errors",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "errors": []
+}

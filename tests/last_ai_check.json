@@ -1,0 +1,35 @@
+{
+  "at": "2026-12-02T06:28:03Z",
+  "code": "STORM-18",
+  "status": 200,
+  "response": {
+    "verdict": "pass",
+    "reason": "The photo clearly shows a sheet of paper with the fuse code written on it.",
+    "proof_id": "cbe9dc9a-691f-44aa-861e-4ad95164fa16",
+    "attempts_left": 4,
+    "fuse": {
+      "id": "40b6f33c-2bf9-4132-a8af-9f403cbd4cc6",
+      "user_id": "590e8170-cc91-42ed-b50c-678bbfaeed4e",
+      "title": "Write the fuse code on a sheet of paper",
+      "deadline": "2026-12-02T07:27:56+00:00",
+      "stake": 10,
+      "forfeit_note": null,
+      "code": "STORM-18",
+      "witness_id": null,
+      "status": "survived",
+      "attempts": 1,
+      "reward": 12,
+      "resolved_by": "ai",
+      "created_at": "2026-12-02T06:27:58.148161+00:00",
+      "resolved_at": "2026-12-02T06:28:04.006638+00:00"
+    }
+  },
+  "fuse_after": [
+    {
+      "status": "survived",
+      "resolved_by": "ai",
+      "reward": 12,
+      "attempts": 1
+    }
+  ]
+}
