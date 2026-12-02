@@ -84,14 +84,15 @@ async function pendingWitnessCount() {
 
 // ------------------------------------------------------------------ layout
 function shell(inner, active) {
+  // Five tabs: Witness moved into Inbox; History lives on Fuses + Profile; Ranks on Dare + Profile.
   const tabs = [
     ['#/', 'Fuses', 'home'],
     ['#/dare', 'Dare', 'dare'],
-    ['#/ranks', 'Ranks', 'ranks'],
-    ['#/witness', 'Witness', 'witness'],
-    ['#/history', 'History', 'history'],
+    ['#/teams', 'Teams', 'teams'],
+    ['#/inbox', 'Inbox', 'inbox'],
     ['#/profile', 'Profile', 'profile'],
   ];
+  const badgeId = { inbox: 'ibadge', dare: 'dbadge', teams: 'tbadge' };
   return `
   <header class="top">
     <a href="#/" class="brand">KAMIKAZE</a>
@@ -101,7 +102,7 @@ function shell(inner, active) {
     </div>
   </header>
   <main class="page">${inner}</main>
-  <nav class="tabs">${tabs.map(([h, l, k]) => `<a href="${h}" class="${active === k ? 'on' : ''}" data-tab="${k}">${l}${k === 'witness' ? '<i id="wbadge" class="badge"></i>' : ''}${k === 'dare' ? '<i id="dbadge" class="badge"></i>' : ''}</a>`).join('')}</nav>`;
+  <nav class="tabs">${tabs.map(([h, l, k]) => `<a href="${h}" class="${active === k ? 'on' : ''}" data-tab="${k}">${l}${badgeId[k] ? `<i id="${badgeId[k]}" class="badge"></i>` : ''}</a>`).join('')}</nav>`;
 }
 
 function startTicker() {
@@ -139,6 +140,7 @@ function viewAuth(mode = 'in') {
       <label>Password<input name="password" type="password" required minlength="8" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" placeholder="8+ characters"></label>
       <button class="btn fire" type="submit">${mode === 'up' ? 'Create account' : 'Sign in'}</button>
     </form>
+    ${/^#\/join\//.test(location.hash) ? '<p class="hint center" id="joinhint">Sign in or create an account to join the team.</p>' : ''}
     <p class="fine">Pilot build. Nerve points only, no real money.</p>
   </section>`;
   app.querySelectorAll('.seg button').forEach((b) => (b.onclick = () => viewAuth(b.dataset.m)));
@@ -181,7 +183,7 @@ async function viewHome() {
       <div><div class="big">${me.streak}</div><div class="lbl">Streak${me.best_streak ? ` · best ${me.best_streak}` : ''}</div></div>
     </section>
     <a href="#/light" class="btn fire xl" id="lightbtn">Light a fuse</a>
-    <h2 class="sec">Live fuses</h2>
+    <div class="linkrow"><h2 class="sec">Live fuses</h2><a href="#/history" class="link" id="histlink">History →</a></div>
     ${fuses.length ? `<div class="list">${fuses.map(fuseCard).join('')}</div>`
       : `<div class="empty card">No fuse burning. Pick a task, set a deadline, stake some Nerve.</div>`}
   `, 'home');
@@ -190,10 +192,12 @@ async function viewHome() {
 }
 
 async function badge() {
-  const [n, inbox] = await Promise.all([pendingWitnessCount().catch(() => 0), dareInbox()]);
+  const [n, inbox, ti] = await Promise.all([pendingWitnessCount().catch(() => 0), dareInbox(), teamInbox()]);
   const setB = (id, v) => { const b = document.getElementById(id); if (b) { b.textContent = v || ''; b.className = 'badge' + (v ? ' on' : ''); } };
-  setB('wbadge', n);
   setB('dbadge', inbox.badge);
+  setB('tbadge', (ti.to_review || 0) + (ti.to_answer || 0) + (ti.unseen || 0));
+  // Inbox = everything waiting on you: witness requests, dares to answer/judge, team proofs to review, team tasks to answer.
+  setB('ibadge', n + (inbox.incoming || 0) + (inbox.to_review || 0) + (ti.to_review || 0) + (ti.to_answer || 0));
   return inbox;
 }
 
@@ -461,8 +465,9 @@ function downscale(file) {
 }
 
 // ------------------------------------------------------------------ witness
-async function viewWitness() {
+async function viewInbox() {
   await loadMe();
+  currentDare = null;
   const { data: items, error } = await sb.from('proofs')
     .select('*, fuses!inner(id,title,code,deadline,stake,user_id,witness_id,status)')
     .eq('witness_status', 'pending').eq('fuses.witness_id', session.user.id)
@@ -479,10 +484,38 @@ async function viewWitness() {
     const { data } = await sb.storage.from('proofs').createSignedUrl(p.storage_path, 600);
     urls[p.id] = data?.signedUrl;
   }));
+  const uid = session.user.id;
+  const [dare, ti, todoRes, revTeams] = await Promise.all([
+    dareInbox(), teamInbox(),
+    sb.from('task_assignments').select('id,status,task_id,team_id,team_tasks(title,deadline,stake),teams(name)')
+      .eq('user_id', uid).in('status', ['offered', 'active']).limit(50),
+    sb.from('team_members').select('team_id,teams(name)').eq('user_id', uid).in('role', ['admin', 'manager']),
+  ]);
+  const todo = (todoRes.data || []).sort((a, b) => new Date(a.team_tasks?.deadline) - new Date(b.team_tasks?.deadline));
+  const queues = (await Promise.all((revTeams.data || []).map(async (m) => {
+    const { data } = await sb.rpc('team_review_queue', { p_team: m.team_id });
+    return (data || []).map((q) => ({ ...q, team_id: m.team_id, team: m.teams?.name }));
+  }))).flat().sort((a, b) => b.age_seconds - a.age_seconds);
+  const dareN = (dare.incoming || 0) + (dare.to_review || 0);
+  const nothing = !items.length && !dareN && !todo.length && !queues.length;
   app.innerHTML = shell(`
-    <h2 class="sec">Witness inbox</h2>
+    <h2 class="sec">Inbox</h2>
+    ${nothing ? '<div class="empty card" id="inboxempty">All clear. Nothing is waiting on you.</div>' : ''}
+    ${queues.length ? `<h3 class="sec sm">Team proofs to review</h3><div class="list">${queues.map((q) => `
+      <a class="card inrow" href="#/team/${q.team_id}/review" data-q="${q.proof_id}">
+        <div class="ptop"><b>${esc(q.member)}</b><span class="pill hot">waiting ${fmtAge(q.age_seconds)}</span></div>
+        <h3>${esc(q.task_title)}</h3><p class="hint">${esc(q.team)} · attempt ${q.attempt_no}/${q.max_attempts}</p></a>`).join('')}</div>` : ''}
+    ${todo.length ? `<h3 class="sec sm">Your team tasks</h3><div class="list">${todo.map((a) => `
+      <a class="card inrow" href="#/task/${a.task_id}" data-a="${a.id}">
+        <div class="ptop"><b>${esc(a.teams?.name || 'Team')}</b><span class="pill ${a.status === 'offered' ? 'hot' : 'review'}">${a.status === 'offered' ? 'accept or decline' : 'send proof'}</span></div>
+        <h3>${esc(a.team_tasks?.title)}</h3>
+        <div class="fuse-bot"><span class="stake">${a.team_tasks?.stake || 0} <small>NERVE</small></span><span class="count sm" data-deadline="${a.team_tasks?.deadline}" data-endtext="DEADLINE PASSED">${fmtLeft(new Date(a.team_tasks?.deadline) - Date.now())}</span></div></a>`).join('')}</div>` : ''}
+    ${dareN ? `<h3 class="sec sm">Dares</h3><div class="list">
+      ${dare.incoming ? `<a class="card inrow" href="#/dare/in"><div class="ptop"><b>${dare.incoming} dare${dare.incoming > 1 ? 's' : ''} to answer</b><span class="pill hot">answer</span></div></a>` : ''}
+      ${dare.to_review ? `<a class="card inrow" href="#/dare/review"><div class="ptop"><b>${dare.to_review} dare proof${dare.to_review > 1 ? 's' : ''} to judge</b><span class="pill hot">judge</span></div></a>` : ''}</div>` : ''}
+    ${items.length ? `<h3 class="sec sm">Witness requests</h3>
     <p class="hint">Friends who named you as witness send proof here when the AI can't confirm it. Approve only if the photo shows the task done and the exact code.</p>
-    ${items.length ? `<div class="list">${items.map((p) => `
+    <div class="list">${items.map((p) => `
       <div class="card wit" data-p="${p.id}">
         <div class="ptop"><b>${esc(names[p.fuses.user_id] || 'A player')}</b><span class="code sm">${esc(p.fuses.code)}</span></div>
         <h3>${esc(p.fuses.title)}</h3>
@@ -491,14 +524,15 @@ async function viewWitness() {
         ${urls[p.id] ? `<img class="witimg" src="${esc(urls[p.id])}" alt="Proof photo">` : '<p class="warn">Photo unavailable</p>'}
         <input class="note" maxlength="200" placeholder="Note (optional)">
         <div class="actions row"><button class="btn fire" data-ok="1">Approve</button><button class="btn ghost" data-ok="0">Reject</button></div>
-      </div>`).join('')}</div>` : '<div class="empty card">Nothing to review.</div>'}
-  `, 'witness');
+      </div>`).join('')}</div>` : ''}
+  `, 'inbox');
+  startTicker();
   app.querySelectorAll('.wit').forEach((card) => card.querySelectorAll('[data-ok]').forEach((b) => (b.onclick = async () => {
     b.disabled = true;
     const { error } = await sb.rpc('witness_review', { p_proof: card.dataset.p, p_approve: b.dataset.ok === '1', p_note: $('.note', card).value || null });
     if (error) { b.disabled = false; return toast(errMsg(error), 'bad'); }
     toast(b.dataset.ok === '1' ? 'Approved. They survive.' : 'Rejected.', 'ok');
-    viewWitness();
+    viewInbox();
   })));
   badge();
 }
@@ -518,7 +552,7 @@ async function viewHistory() {
         <h3>${esc(f.title)}</h3>
         <p class="hint">${fmtDate(f.resolved_at)} · ${f.status === 'burned' ? `−${f.stake}` : f.status === 'survived' ? `+${f.reward - f.stake} bonus` : 'stake back'}</p>
       </a>`).join('')}</div>` : '<div class="empty card">No finished fuses yet.</div>'}
-  `, 'history');
+  `, 'home');
 }
 
 async function viewProfile(uid) {
@@ -536,6 +570,7 @@ async function viewProfile(uid) {
       <p class="hint">Fuses: ${p.survived} survived · ${p.burned} burned</p>
       <p class="hint">Dares: <b>${p.dares_survived ?? 0}</b> survived · <b class="kiat">${p.kia ?? 0}</b> KIA</p>
       ${!own ? `<a class="btn fire" id="darethem" href="#/dare/send/${p.id}">Dare ${esc(p.display_name)}</a>` : ''}
+      ${own ? `<div class="linkrow center"><a class="link" href="#/history" id="profhist">Fuse history</a><a class="link" href="#/ranks" id="profranks">KIA leaderboard</a><a class="link" href="#/teams">My teams</a></div>` : ''}
       ${own ? `<div class="actions row"><button class="btn ghost" id="share">Copy profile link</button><button class="btn ghost" id="rename">Rename</button><button class="btn ghost" id="out">Sign out</button></div>` : ''}
     </section>
     <h2 class="sec">Wall of forfeits</h2>
@@ -548,7 +583,7 @@ async function viewProfile(uid) {
       <div class="card kiacard ashed"><div class="ptop"><b class="kiat">KIA</b><span>${fmtDate(x.at)}</span></div>
         <h3>${esc(x.task)}</h3><p class="hint">Dared by ${esc(x.challenger)}</p></div>`).join('')}</div>`
       : '<div class="empty card">No dares lost. Yet.</div>'}
-  `, own ? 'profile' : 'ranks');
+  `, own ? 'profile' : 'dare');
   if (own) {
     $('#out').onclick = () => sb.auth.signOut();
     $('#share').onclick = async () => {
@@ -570,6 +605,7 @@ const AUTO_APPROVE_MS = 24 * 3600 * 1000;
 let currentDare = null; // { id, status, ai_verdict } of the open detail screen (for realtime refresh)
 let rtChannel = null;
 let rtTimer = null;
+let rtTeamTimer = null;
 
 async function dareInbox() {
   let data = null;
@@ -602,6 +638,15 @@ function startRealtime() {
             if (row.id === currentDare.id && (row.status !== currentDare.status || row.ai_verdict !== currentDare.ai_verdict)) route();
           } else if (/^#\/dare(\/(in|out|review))?$/.test(h)) route();
         }, 400);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'task_assignments' }, () => {
+        clearTimeout(rtTeamTimer);
+        rtTeamTimer = setTimeout(() => {
+          badge();
+          const h = location.hash || '#/';
+          const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || document.querySelector('.overlay');
+          if (!typing && /^#\/(teams|team\/|task\/|inbox)/.test(h) && !/\/new$/.test(h)) route();
+        }, 600);
       })
       .subscribe();
   } catch (_) { /* polling every 30 s covers it */ }
@@ -666,7 +711,7 @@ async function viewDareList(which) {
   const done = rows.filter((d) => !['pending', 'accepted', 'review'].includes(d.status));
   const empty = { in: 'No dares sent your way yet.', out: 'You have not dared anyone yet.', review: 'No proof waiting for your verdict.' }[which];
   app.innerHTML = shell(`
-    <h2 class="sec">Dare</h2>
+    <div class="linkrow"><h2 class="sec">Dare</h2><a href="#/ranks" class="link" id="ranksbtn">Leaderboard →</a></div>
     ${dareSeg(which, inbox)}
     ${which === 'out' ? '<a href="#/dare/send" class="btn fire xl" id="newdare">Dare someone</a>' : ''}
     ${open.length ? `<div class="list">${open.map((d) => dareCard(d, names)).join('')}</div>` : (done.length ? '' : `<div class="empty card">${empty}</div>`)}
@@ -943,8 +988,534 @@ async function viewRanks() {
         <span class="sv">${r.dares_survived}</span><span class="kia ${r.kia ? 'kiat' : ''}">${r.kia}</span><span>${r.nerve}</span></a>`).join('')}
     </div>
     ${!mine ? '<p class="hint">You are outside the top 100.</p>' : ''}
-  `, 'ranks');
+  `, 'dare');
   badge();
+}
+
+// ------------------------------------------------------------------ teams (Stage 3)
+const TEAM_MAX_MS = 30 * 24 * 3600 * 1000;
+const ROLE_LBL = { admin: 'Admin', manager: 'Task manager', member: 'Member' };
+const PROOF_COLS = 'id,assignment_id,task_id,team_id,user_id,attempt_no,storage_path,note,taken_at,submitted_at,review_status,review_reason,reviewed_by,reviewed_at';
+const OPEN_TA = ['offered', 'active', 'review'];
+let teamFilter = 'all';
+
+async function teamInbox() {
+  let data = null;
+  try { ({ data } = await sb.rpc('team_inbox')); } catch (_) { /* offline */ }
+  return data || { to_review: 0, to_answer: 0, to_prove: 0, unseen: 0 };
+}
+async function sweepTeams() { try { await sb.rpc('sweep_my_team_tasks'); } catch (_) { /* cron covers it */ } }
+function fmtAge(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+  if (d) return `${d}d ${h}h`;
+  if (h) return `${h}h ${m}m`;
+  return `${Math.max(1, m)}m`;
+}
+function taLabel(a, mine) {
+  return ({
+    offered: mine ? ['accept or decline', 'hot'] : ['not accepted yet', 'review'],
+    active: mine ? ['send proof', 'hot'] : ['working on it', 'review'],
+    review: ['in review', 'review'],
+    approved: ['approved', 'survived'],
+    failed: ['failed', 'burned'],
+    declined: ['declined', 'unchecked'],
+    cancelled: ['cancelled', 'unchecked'],
+  })[a.status] || [a.status, ''];
+}
+const failWhy = (a) => ({ missed: 'Deadline passed with no proof', rejected: 'Proof rejected (no attempts left)', not_accepted: 'Not accepted before the deadline', left: 'Left the team' })[a.resolved_by] || 'Failed';
+const teamLink = (t) => `${location.origin}${location.pathname}#/join/${t.invite_code}`;
+
+async function viewTeams() {
+  await sweepTeams();
+  await loadMe();
+  currentDare = null;
+  const uid = session.user.id;
+  const [{ data: rows, error }, { data: open }] = await Promise.all([
+    sb.from('team_members').select('role,score,joined_at,team_id,teams(id,name)').eq('user_id', uid).order('joined_at'),
+    sb.from('task_assignments').select('team_id,status').eq('user_id', uid).in('status', OPEN_TA),
+  ]);
+  if (error) throw error;
+  const openBy = {};
+  (open || []).forEach((a) => { openBy[a.team_id] = (openBy[a.team_id] || 0) + 1; });
+  app.innerHTML = shell(`
+    <h2 class="sec">Teams</h2>
+    ${rows.length ? `<div class="list">${rows.map((r) => `
+      <a class="card teamcard" href="#/team/${r.team_id}" data-team="${r.team_id}">
+        <div class="ptop"><h3>${esc(r.teams?.name)}</h3><span class="pill ${r.role === 'member' ? '' : 'review'}">${ROLE_LBL[r.role]}</span></div>
+        <div class="fuse-bot"><span class="stake">${r.score} <small>TEAM SCORE</small></span>
+          <span class="hint">${openBy[r.team_id] ? `${openBy[r.team_id]} open task${openBy[r.team_id] > 1 ? 's' : ''} for you` : 'nothing open for you'}</span></div>
+      </a>`).join('')}</div>` : '<div class="empty card">No team yet. Create one for your crew, or join with an invite code.</div>'}
+    <h2 class="sec">Join a team</h2>
+    <form id="jtf" class="card form row2" autocomplete="off">
+      <input name="code" id="jcode" required minlength="8" maxlength="12" placeholder="Invite code, e.g. K7M2QX9P" style="text-transform:uppercase">
+      <button class="btn ghost" type="submit">Join</button>
+    </form>
+    <h2 class="sec">Create a team</h2>
+    <form id="ctf" class="card form" autocomplete="off">
+      <label>Team name<input name="name" id="tname" required minlength="2" maxlength="60" placeholder="e.g. Night Shift Crew"></label>
+      <button class="btn fire" type="submit">Create team</button>
+      <p class="hint">You become the team admin. Share the invite code or link, assign tasks with deadlines and optional Nerve stakes, and review the proof.</p>
+    </form>`, 'teams');
+  badge();
+  $('#jtf').onsubmit = async (e) => {
+    e.preventDefault();
+    const code = $('#jcode').value.trim().toUpperCase();
+    const { data, error: er } = await sb.rpc('join_team', { p_code: code });
+    if (er) return toast(errMsg(er), 'bad');
+    toast(`Joined ${data.name}`, 'ok'); location.hash = `#/team/${data.id}`;
+  };
+  $('#ctf').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button'); btn.disabled = true;
+    const { data, error: er } = await sb.rpc('create_team', { p_name: $('#tname').value });
+    if (er) { btn.disabled = false; return toast(errMsg(er), 'bad'); }
+    toast(`Team created. Invite code ${data.invite_code}`, 'ok'); location.hash = `#/team/${data.id}/settings`;
+  };
+}
+
+async function viewJoin(code) {
+  await loadMe();
+  code = code.toUpperCase();
+  const { data: p } = await sb.rpc('peek_invite', { p_code: code });
+  app.innerHTML = shell(`
+    <h2 class="sec">Join a team</h2>
+    ${!p ? `<div class="empty card" id="joinbad">This invite code is not valid, or the team is not taking new members.</div>`
+      : p.already_member ? `<div class="card center"><h3>${esc(p.name)}</h3><p class="hint">You are already in this team.</p><a class="btn fire" href="#/team/${p.team_id}">Open team</a></div>`
+      : `<div class="card center" id="joincard"><div class="lbl">Invite</div><h3>${esc(p.name)}</h3><p class="hint">${p.members} member${p.members > 1 ? 's' : ''} · code <b class="code sm">${esc(code)}</b></p>
+          <p class="hint">Team admins and task managers can assign you tasks and review your proof photos. Staked tasks only take Nerve if you accept them.</p>
+          <button class="btn fire" id="joinbtn">Join ${esc(p.name)}</button></div>`}`, 'teams');
+  $('#joinbtn') && ($('#joinbtn').onclick = async () => {
+    $('#joinbtn').disabled = true;
+    const { data, error } = await sb.rpc('join_team', { p_code: code });
+    if (error) { $('#joinbtn').disabled = false; return toast(errMsg(error), 'bad'); }
+    toast(`Joined ${data.name}`, 'ok'); location.hash = `#/team/${data.id}`;
+  });
+}
+
+async function teamContext(id) {
+  const uid = session.user.id;
+  const [{ data: team }, { data: mem }] = await Promise.all([
+    sb.from('teams').select('*').eq('id', id).maybeSingle(),
+    sb.from('team_members').select('role,score').eq('team_id', id).eq('user_id', uid).maybeSingle(),
+  ]);
+  if (!team || !mem) return null;
+  return { team, role: mem.role, score: mem.score, isRev: mem.role !== 'member', isAdmin: mem.role === 'admin' };
+}
+
+async function viewTeam(id, seg) {
+  await sweepTeams();
+  await loadMe();
+  currentDare = null;
+  const ctx = await teamContext(id);
+  if (!ctx) { app.innerHTML = shell('<div class="empty card" id="teamnf">Team not found, or you are not a member.</div>', 'teams'); return; }
+  const { team, isRev, isAdmin } = ctx;
+  seg = seg || 'tasks';
+  if (seg === 'review' && !isRev) seg = 'tasks';
+  const uid = session.user.id;
+  const queue = isRev ? ((await sb.rpc('team_review_queue', { p_team: id })).data || []) : [];
+  const segs = [['tasks', 'Tasks', 0], ['members', 'Members', 0], ...(isRev ? [['review', 'Review', queue.length]] : []), ['settings', isAdmin ? 'Settings' : 'Team', 0]];
+  const head = `
+    <section class="card teamhead">
+      <div class="ptop"><h2>${esc(team.name)}</h2><span class="pill ${isRev ? 'review' : ''}" id="myrole">${ROLE_LBL[ctx.role]}</span></div>
+      <p class="hint">Your team score <b>${ctx.score}</b> · approved tasks pay the stake back + ${team.bonus_pct}% bonus</p>
+      ${isRev ? `<div class="invite"><span class="lbl">Invite code</span> <b class="code sm" id="invcode">${esc(team.invite_code)}</b>${team.invites_open ? '' : ' <span class="pill">closed</span>'}
+        <button class="link" id="copyinv">Copy invite link</button></div>` : ''}
+    </section>
+    <div class="seg ${segs.length === 4 ? 'four' : 'three'}">${segs.map(([k, l, n]) => `<a href="#/team/${id}/${k}" class="${seg === k ? 'on' : ''}" data-seg="${k}">${l}${n ? `<i class="badge on">${n}</i>` : ''}</a>`).join('')}</div>`;
+  let body = '';
+  let after = () => {};
+
+  if (seg === 'tasks') {
+    const [{ data: tasks }, { data: asg }] = await Promise.all([
+      sb.from('team_tasks').select('*').eq('team_id', id).order('created_at', { ascending: false }).limit(300),
+      sb.from('task_assignments').select('id,task_id,user_id,status,attempts').eq('team_id', id),
+    ]);
+    const byTask = {};
+    (asg || []).forEach((a) => (byTask[a.task_id] ||= []).push(a));
+    const filters = [['all', 'All'], ['mine', 'Mine'], ['open', 'Open'], ['review', 'In review'], ['approved', 'Approved'], ['failed', 'Failed']];
+    const match = (t, f) => {
+      const as = byTask[t.id] || [];
+      const pick = f === 'mine' ? as.filter((a) => a.user_id === uid) : as;
+      if (f === 'all') return true;
+      if (f === 'mine') return pick.length > 0;
+      if (f === 'open') return !t.cancelled_at && pick.some((a) => ['offered', 'active'].includes(a.status));
+      return pick.some((a) => a.status === f);
+    };
+    const card = (t) => {
+      const as = byTask[t.id] || [];
+      const my = as.find((a) => a.user_id === uid);
+      const c = (st) => as.filter((a) => st.includes(a.status)).length;
+      const open = !t.cancelled_at && as.some((a) => OPEN_TA.includes(a.status));
+      const [lbl, cls] = my ? taLabel(my, true) : t.cancelled_at ? ['cancelled', 'unchecked'] : open ? ['open', 'review'] : ['done', 'survived'];
+      return `<a class="card taskcard" href="#/task/${t.id}" data-task="${t.id}">
+        <div class="ptop"><span class="hint">${as.length} assigned${my ? ' · incl. you' : ''}</span><span class="pill ${cls}">${esc(lbl)}</span></div>
+        <h3>${esc(t.title)}</h3>
+        <p class="hint tally"><span class="ok">✓ ${c(['approved'])}</span> <span class="rv">⧗ ${c(['review'])}</span> <span class="bad">✗ ${c(['failed'])}</span> <span>· ${c(['offered', 'active'])} open</span></p>
+        <div class="fuse-bot"><span class="stake">${t.stake} <small>NERVE STAKE</small></span>
+          ${open && new Date(t.deadline) > Date.now() ? `<span class="count sm" data-deadline="${t.deadline}" data-endtext="DEADLINE PASSED">${fmtLeft(new Date(t.deadline) - Date.now())}</span>` : `<span class="hint">${fmtDate(t.deadline)}</span>`}</div></a>`;
+    };
+    const renderList = () => {
+      const shown = (tasks || []).filter((t) => match(t, teamFilter));
+      $('#tasklist').innerHTML = shown.length ? shown.map(card).join('') : `<div class="empty card">${(tasks || []).length ? 'No task matches this filter.' : isRev ? 'No tasks yet. Assign the first one.' : 'No tasks yet.'}</div>`;
+      document.querySelectorAll('#tfilters button').forEach((b) => b.classList.toggle('on', b.dataset.f === teamFilter));
+      startTicker();
+    };
+    body = `
+      ${isRev ? `<div class="actions row"><a class="btn fire" id="newtask" href="#/team/${id}/new">New task</a><button class="btn ghost" id="csvbtn">Export CSV</button></div>` : ''}
+      <div class="chips filters" id="tfilters">${filters.map(([k, l]) => `<button type="button" data-f="${k}">${l}</button>`).join('')}</div>
+      <div class="list" id="tasklist"></div>`;
+    after = () => {
+      renderList();
+      document.querySelectorAll('#tfilters button').forEach((b) => (b.onclick = () => { teamFilter = b.dataset.f; renderList(); }));
+      $('#csvbtn') && ($('#csvbtn').onclick = () => exportTeamCsv(team));
+    };
+  } else if (seg === 'members') {
+    const { data: stats, error } = await sb.rpc('team_member_stats', { p_team: id });
+    if (error) throw error;
+    body = `<div class="card board members">
+      <div class="mrow head"><span>Member</span><span title="Team score">Score</span><span title="Completed">✓</span><span title="Failed">✗</span><span title="Pending">⧗</span></div>
+      ${stats.map((m) => `<div class="mrow" data-uid="${m.user_id}">
+        <span class="nm"><a href="#/u/${m.user_id}">${esc(m.display_name)}</a>${m.user_id === uid ? ' <small>(you)</small>' : ''}<br><small class="pill ${m.role === 'member' ? '' : 'review'}">${ROLE_LBL[m.role]}</small></span>
+        <span class="sv">${m.score}</span><span class="ok">${m.completed}</span><span class="bad">${m.failed}</span><span>${m.pending}</span>
+        ${isAdmin && m.role !== 'admin' ? `<span class="macts">
+          <button class="btn ghost sm" data-act="${m.role === 'manager' ? 'demote' : 'promote'}" data-u="${m.user_id}">${m.role === 'manager' ? 'Make member' : 'Make task manager'}</button>
+          <button class="btn ghost sm danger" data-act="remove" data-u="${m.user_id}" data-n="${esc(m.display_name)}">Remove</button></span>` : ''}
+      </div>`).join('')}
+    </div>
+    <p class="hint">✓ completed · ✗ failed · ⧗ pending. ${isAdmin ? 'Removing a member cancels their open tasks and refunds any stake they hold.' : 'Only the admin can change roles or remove members.'}</p>`;
+    after = () => document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = async () => {
+      const act = b.dataset.act;
+      if (act === 'remove' && !confirm(`Remove ${b.dataset.n}? Their open tasks are cancelled and held stakes refunded.`)) return;
+      b.disabled = true;
+      const { error: er } = act === 'remove' ? await sb.rpc('remove_member', { p_team: id, p_user: b.dataset.u })
+        : await sb.rpc('set_member_role', { p_team: id, p_user: b.dataset.u, p_role: act === 'promote' ? 'manager' : 'member' });
+      if (er) { b.disabled = false; return toast(errMsg(er), 'bad'); }
+      toast(act === 'remove' ? 'Member removed' : act === 'promote' ? 'Now a task manager' : 'Now a member', 'ok');
+      viewTeam(id, 'members');
+    }));
+  } else if (seg === 'review') {
+    const urls = {};
+    await Promise.all(queue.map(async (q) => {
+      const { data } = await sb.storage.from('team-proofs').createSignedUrl(q.storage_path, 900);
+      urls[q.proof_id] = data?.signedUrl;
+    }));
+    const aiTxt = { pass: 'AI: looks good', fail: 'AI: doubts it', unavailable: 'AI unavailable', pending: 'AI checking…', none: 'not AI-checked' };
+    body = queue.length ? `<p class="hint">Oldest first. Proofs never auto-approve: each one waits here until an admin or task manager decides.</p>
+      <div class="list">${queue.map((q) => {
+        const left = q.max_attempts - q.attempt_no;
+        const canRetry = q.allow_resubmit && left > 0 && new Date(q.deadline) > Date.now();
+        return `<div class="card qcard" data-p="${q.proof_id}">
+          <div class="ptop"><b>${esc(q.member)}</b><span class="pill ${q.age_seconds > 86400 ? 'burned' : 'hot'} age">waiting ${fmtAge(q.age_seconds)}</span></div>
+          <h3>${esc(q.task_title)}</h3>
+          <p class="hint">Code <b class="code sm">${esc(q.code)}</b> · attempt ${q.attempt_no}/${q.max_attempts} · stake ${q.stake} · photo ${fmtDate(q.taken_at)}</p>
+          ${q.note ? `<p class="qnote">“${esc(q.note)}”</p>` : ''}
+          ${urls[q.proof_id] ? `<img class="witimg" src="${esc(urls[q.proof_id])}" alt="Proof photo">` : '<p class="warn">Photo unavailable</p>'}
+          <div class="ai ${q.ai_verdict}"><span class="pill v-${q.ai_verdict}">${aiTxt[q.ai_verdict] || q.ai_verdict}</span>${q.ai_reason ? `<p>${esc(q.ai_reason)}</p>` : ''}<p class="hint">Advisory only. You decide.</p></div>
+          <textarea class="rnote" maxlength="200" rows="2" placeholder="Reason (required to reject)"></textarea>
+          <div class="actions row"><button class="btn fire" data-ok="1">Approve</button><button class="btn ghost danger" data-ok="0" disabled>Reject</button></div>
+          <p class="hint">Approve: ${q.stake} + ${Math.round(q.stake * q.bonus_pct / 100)} bonus back, team score +1. Reject: ${canRetry ? `they can retry (${left} attempt${left > 1 ? 's' : ''} left before the deadline).` : `final, the task fails${q.stake ? ` and the ${q.stake} stake is lost` : ''}.`}</p>
+        </div>`;
+      }).join('')}</div>` : '<div class="empty card" id="queueempty">No proofs waiting for review.</div>';
+    after = () => document.querySelectorAll('.qcard').forEach((c) => {
+      const note = $('.rnote', c), rej = c.querySelector('[data-ok="0"]');
+      note.oninput = () => { rej.disabled = note.value.trim().length < 3; };
+      c.querySelectorAll('[data-ok]').forEach((b) => (b.onclick = async () => {
+        const approve = b.dataset.ok === '1';
+        const reason = note.value.trim();
+        if (!approve && reason.length < 3) return toast('A rejection needs a reason', 'bad');
+        c.querySelectorAll('button').forEach((x) => (x.disabled = true));
+        const { data, error: er } = await sb.rpc('review_team_proof', { p_proof: c.dataset.p, p_approve: approve, p_reason: reason || null });
+        if (er) { c.querySelectorAll('button').forEach((x) => (x.disabled = false)); rej.disabled = reason.length < 3; return toast(errMsg(er), 'bad'); }
+        toast(approve ? 'Approved' : data.status === 'active' ? 'Rejected. They can resubmit.' : 'Rejected. The task failed.', 'ok');
+        viewTeam(id, 'review');
+      }));
+    });
+  } else {
+    body = isAdmin ? `
+      <form id="tsf" class="card form">
+        <label>Team name<input name="name" required minlength="2" maxlength="60" value="${esc(team.name)}"></label>
+        <label>Approval bonus <span class="hint">(% of the stake paid on top when a task is approved; applies to new tasks)</span>
+          <div class="stakerow"><input name="bonus" type="range" min="0" max="100" step="5" value="${team.bonus_pct}"><output id="bonuso">${team.bonus_pct}%</output></div></label>
+        <label class="check"><input type="checkbox" name="open" ${team.invites_open ? 'checked' : ''}> Accept new members with the invite code</label>
+        <button class="btn fire" type="submit">Save settings</button>
+      </form>
+      <div class="card form">
+        <div class="lbl">Invite code</div><div class="code xl" id="bigcode">${esc(team.invite_code)}</div>
+        <div class="actions row"><button class="btn ghost" id="copyinv2">Copy invite link</button><button class="btn ghost" id="rotate">New code</button></div>
+        <p class="hint">A new code stops the old code and link from working. Members already in stay in.</p>
+      </div>` : `
+      <div class="card form"><p>You are a <b>${ROLE_LBL[ctx.role].toLowerCase()}</b> of ${esc(team.name)}.</p>
+        <p class="hint">Leaving forfeits the stake on any task you accepted and have not finished. Tasks you have not accepted yet just close.</p>
+        <button class="btn ghost danger" id="leavebtn">Leave team</button></div>`;
+    after = () => {
+      const f = $('#tsf');
+      if (f) {
+        f.bonus.oninput = () => { $('#bonuso').textContent = `${f.bonus.value}%`; };
+        f.onsubmit = async (e) => {
+          e.preventDefault();
+          const { error: er } = await sb.rpc('update_team_settings', { p_team: id, p_name: f.name.value, p_bonus_pct: +f.bonus.value, p_invites_open: f.open.checked });
+          if (er) return toast(errMsg(er), 'bad');
+          toast('Settings saved', 'ok'); viewTeam(id, 'settings');
+        };
+      }
+      $('#copyinv2') && ($('#copyinv2').onclick = () => copyInvite(team));
+      $('#rotate') && ($('#rotate').onclick = async () => {
+        if (!confirm('Make a new invite code? The old code and link stop working.')) return;
+        const { error: er } = await sb.rpc('rotate_invite_code', { p_team: id });
+        if (er) return toast(errMsg(er), 'bad');
+        toast('New invite code', 'ok'); viewTeam(id, 'settings');
+      });
+      $('#leavebtn') && ($('#leavebtn').onclick = async () => {
+        if (!confirm(`Leave ${team.name}? Stakes on unfinished accepted tasks are lost.`)) return;
+        const { error: er } = await sb.rpc('leave_team', { p_team: id });
+        if (er) return toast(errMsg(er), 'bad');
+        toast('You left the team', 'ok'); location.hash = '#/teams';
+      });
+    };
+  }
+  app.innerHTML = shell(head + body, 'teams');
+  $('#copyinv') && ($('#copyinv').onclick = () => copyInvite(team));
+  after();
+  startTicker();
+  badge();
+}
+
+async function copyInvite(team) {
+  const link = teamLink(team);
+  try { await navigator.clipboard.writeText(link); toast('Invite link copied', 'ok'); } catch { prompt('Invite link', link); }
+}
+
+// Client-side CSV of every task x member outcome (server checks the caller is an admin or task manager).
+const CSV_COLS = ['task_title', 'task_details', 'member', 'status', 'stake', 'bonus_pct', 'payout', 'attempts', 'max_attempts',
+  'deadline', 'resolved_by', 'resolved_at', 'last_review_reason', 'last_reviewed_by', 'task_cancelled', 'created_at', 'task_id', 'member_id'];
+function toCsv(rows) {
+  const cell = (v) => {
+    if (v === null || v === undefined) return '';
+    let s = String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // spreadsheet formula injection guard
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return [CSV_COLS.join(','), ...rows.map((r) => CSV_COLS.map((c) => cell(r[c])).join(','))].join('\r\n') + '\r\n';
+}
+async function exportTeamCsv(team) {
+  const { data, error } = await sb.rpc('team_export_rows', { p_team: team.id });
+  if (error) return toast(errMsg(error), 'bad');
+  const csv = toCsv(data || []);
+  window.__kmz.lastCsv = csv;
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `kamikaze-${team.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'team'}-tasks-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast(`Exported ${data.length} row${data.length === 1 ? '' : 's'}`, 'ok');
+}
+
+async function viewTeamTaskNew(id) {
+  await loadMe();
+  const ctx = await teamContext(id);
+  if (!ctx || !ctx.isRev) { app.innerHTML = shell('<div class="empty card" id="teamnf">Only the admin or a task manager can assign tasks.</div>', 'teams'); return; }
+  const { data: stats } = await sb.rpc('team_member_stats', { p_team: id });
+  const nerve = await namesFor(stats.map((m) => m.user_id));
+  const presets = [['1h', 60], ['3h', 180], ['Tonight 23:59', 'tonight'], ['24h', 1440], ['3d', 4320], ['7d', 10080], ['14d', 20160], ['30d', 43170]];
+  app.innerHTML = shell(`
+    <h2 class="sec">New task · ${esc(ctx.team.name)}</h2>
+    <form id="ntf" class="card form" autocomplete="off">
+      <label>Title<input name="title" required maxlength="120" placeholder="e.g. Restock shelf 4"></label>
+      <label>Details <span class="hint">(optional: what the photo must show)</span><textarea name="details" maxlength="1000" rows="3"></textarea></label>
+      <label>Deadline</label>
+      <div class="chips">${presets.map(([l, v]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</div>
+      <input name="deadline" type="datetime-local" required>
+      <small class="hint">15 minutes to 30 days from now.</small>
+      <label>Nerve stake <span class="hint">(0 = no stake. If above 0, each member accepts first and the stake is held then)</span>
+        <input name="stake" type="number" min="0" max="1000" value="0" inputmode="numeric"></label>
+      <p class="hint" id="stakehint"></p>
+      <label>Assign to</label>
+      <div class="assignees">${stats.map((m) => `<label class="check"><input type="checkbox" name="who" value="${m.user_id}" data-nerve="${nerve[m.user_id]?.nerve ?? 0}">
+        <span>${esc(m.display_name)}${m.user_id === session.user.id ? ' (you)' : ''} <small class="hint">${ROLE_LBL[m.role]} · ${nerve[m.user_id]?.nerve ?? 0} Nerve</small></span></label>`).join('')}</div>
+      <button type="button" class="link" id="allbtn">Select everyone</button>
+      <label class="check"><input type="checkbox" name="resub" id="resub"> Allow resubmits after a rejection</label>
+      <label id="maxrow" hidden>Max attempts per member<input name="max" type="number" min="2" max="10" value="3"></label>
+      <button class="btn fire" type="submit" id="ntsend">Assign task</button>
+      <p class="hint">Each member gets their own task code to show in a live photo. You or another reviewer approve or reject it; reviewers can't judge their own proof.</p>
+    </form>`, 'teams');
+  const f = $('#ntf');
+  wireDeadline(f, presets);
+  const toLocal = (d) => { const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 16); };
+  f.deadline.max = toLocal(new Date(Date.now() + TEAM_MAX_MS));
+  const upd = () => {
+    const st = +f.stake.value || 0;
+    const poor = [...f.querySelectorAll('[name=who]:checked')].filter((c) => +c.dataset.nerve < st).length;
+    $('#stakehint').textContent = st > 0 ? `Approved: ${st} + ${Math.round(st * ctx.team.bonus_pct / 100)} bonus back. Missed or finally rejected: ${st} lost.${poor ? ` ${poor} selected member${poor > 1 ? 's have' : ' has'} less than ${st} Nerve.` : ''}` : 'No stake: approval still adds +1 to their team score.';
+  };
+  f.stake.oninput = upd; f.querySelectorAll('[name=who]').forEach((c) => (c.onchange = upd)); upd();
+  $('#allbtn').onclick = () => { f.querySelectorAll('[name=who]').forEach((c) => (c.checked = true)); upd(); };
+  $('#resub').onchange = () => { $('#maxrow').hidden = !$('#resub').checked; };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const who = [...f.querySelectorAll('[name=who]:checked')].map((c) => c.value);
+    if (!who.length) return toast('Pick at least one member', 'bad');
+    const deadline = new Date(f.deadline.value);
+    const diff = deadline - Date.now();
+    if (isNaN(diff) || diff < MIN_MS - 30000) return toast('Deadline must be at least 15 minutes away', 'bad');
+    if (diff > TEAM_MAX_MS) return toast('Deadline can be at most 30 days away', 'bad');
+    const btn = $('#ntsend'); btn.disabled = true;
+    const resub = $('#resub').checked;
+    const { data, error } = await sb.rpc('create_team_task', {
+      p_team: id, p_title: f.title.value, p_details: f.details.value || null, p_deadline: deadline.toISOString(),
+      p_stake: +f.stake.value || 0, p_assignees: who, p_allow_resubmit: resub, p_max_attempts: resub ? +f.max.value : 1,
+    });
+    if (error) { btn.disabled = false; return toast(errMsg(error), 'bad'); }
+    toast(`Task assigned to ${who.length} member${who.length > 1 ? 's' : ''}`, 'ok');
+    location.hash = `#/task/${data.id}`;
+  };
+}
+
+async function viewTeamTask(taskId) {
+  await sweepTeams();
+  await loadMe();
+  currentDare = null;
+  const uid = session.user.id;
+  const { data: t } = await sb.from('team_tasks').select('*').eq('id', taskId).maybeSingle();
+  if (!t) { app.innerHTML = shell('<div class="empty card" id="tasknf">Task not found, or you are not in this team.</div>', 'teams'); return; }
+  const ctx = await teamContext(t.team_id);
+  if (!ctx) { app.innerHTML = shell('<div class="empty card" id="tasknf">Task not found, or you are not in this team.</div>', 'teams'); return; }
+  const { data: asg } = await sb.from('task_assignments').select('*').eq('task_id', taskId);
+  const names = await namesFor([...asg.map((a) => a.user_id), t.created_by]);
+  const my = asg.find((a) => a.user_id === uid);
+  let proofs = [], pendingUpload = null;
+  if (my) {
+    if (!my.seen_member) await sb.rpc('mark_assignment_seen', { p_assignment: my.id });
+    ({ data: proofs } = await sb.from('task_proofs').select(PROOF_COLS).eq('assignment_id', my.id).order('attempt_no', { ascending: false }));
+    proofs = proofs || [];
+    if (my.status === 'active') {
+      const { data: objs } = await sb.storage.from('team-proofs').list(`${uid}/${my.id}`, { limit: 20, sortBy: { column: 'created_at', order: 'desc' } });
+      const used = new Set(proofs.map((p) => p.storage_path));
+      const o = (objs || []).find((x) => !used.has(`${uid}/${my.id}/${x.name}`));
+      if (o && new Date(o.created_at) <= new Date(t.deadline)) pendingUpload = `${uid}/${my.id}/${o.name}`;
+    }
+  }
+  const left = new Date(t.deadline) - Date.now();
+  const open = !t.cancelled_at && asg.some((a) => OPEN_TA.includes(a.status));
+  const lastRej = proofs.find((p) => p.review_status === 'rejected');
+  let mine = '';
+  if (my) {
+    const attemptsLeft = t.max_attempts - my.attempts;
+    const bonus = Math.round(my.stake_held * t.bonus_pct / 100);
+    const res = {
+      approved: `<div class="result win">APPROVED<small>${my.payout ? `+${my.payout} Nerve back (${my.stake_held} stake + ${my.payout - my.stake_held} bonus) · ` : ''}team score +1</small></div>`,
+      failed: `<div class="result dead">FAILED<small>${esc(failWhy(my))}${my.stake_held ? ` · ${my.stake_held} Nerve lost` : ''}${my.resolved_by === 'rejected' && lastRej ? ` · “${esc(lastRej.review_reason)}”` : ''}</small></div>`,
+      declined: `<div class="result meh">DECLINED<small>No Nerve was taken.</small></div>`,
+      cancelled: `<div class="result meh">CANCELLED<small>${my.stake_held ? `Your ${my.stake_held} Nerve stake was refunded.` : 'Nothing was lost.'}</small></div>`,
+      review: `<div class="result meh">IN REVIEW<small>Attempt ${my.attempts}/${t.max_attempts} is waiting for an admin or task manager. It is never auto-approved, and the deadline can't fail it now.</small></div>`,
+    }[my.status] || '';
+    let act = '';
+    if (my.status === 'offered') {
+      act = `<p class="hint">Accepting holds <b>${t.stake}</b> of your ${me.nerve} Nerve until the task is approved (stake + ${Math.round(t.stake * t.bonus_pct / 100)} bonus back) or fails (stake lost).</p>
+        <div class="actions row"><button class="btn fire" id="taccbtn" ${t.stake > me.nerve ? 'disabled' : ''}>Accept (${t.stake})</button><button class="btn ghost" id="tdecbtn">Decline</button></div>
+        ${t.stake > me.nerve ? '<p class="warn">Not enough Nerve to accept.</p>' : ''}`;
+    } else if (my.status === 'active' && pendingUpload) {
+      act = `<p class="warn">Your photo was uploaded but not handed in yet.</p><button class="btn fire" id="tfinishbtn">Finish sending my proof</button>`;
+    } else if (my.status === 'active' && left > 0 && attemptsLeft > 0) {
+      act = `${lastRej ? `<div class="result meh">REJECTED<small>“${esc(lastRej.review_reason)}” · ${attemptsLeft} attempt${attemptsLeft > 1 ? 's' : ''} left</small></div>` : ''}
+        <label class="notelbl">Note for the reviewer <span class="hint">(optional)</span><textarea id="tnote" maxlength="300" rows="2" placeholder="e.g. Shelf 4, left side done"></textarea></label>
+        <button class="btn fire xl" id="tproofbtn">Take proof photo</button>
+        <p class="hint">${attemptsLeft} of ${t.max_attempts} attempt${t.max_attempts > 1 ? 's' : ''} left. One live photo showing the task done <b>and</b> your code <b>${esc(my.code)}</b>.</p>`;
+    }
+    mine = `
+      <div class="lbl">Your task code · write it on paper or a screen in the photo</div>
+      <div class="code xl">${esc(my.code)}</div>
+      ${res}${act}`;
+  }
+  const crew = ctx.isRev ? `<h2 class="sec">Assigned (${asg.length})</h2><div class="card board">
+      ${asg.sort((a, b) => (names[a.user_id]?.display_name || '').localeCompare(names[b.user_id]?.display_name || '')).map((a) => {
+        const [lbl, cls] = taLabel(a, false);
+        return `<div class="arow" data-uid="${a.user_id}"><span class="nm">${esc(names[a.user_id]?.display_name || 'Player')}</span>
+          <span class="hint">${a.attempts}/${t.max_attempts}</span><span class="pill ${cls}">${esc(lbl)}</span></div>`;
+      }).join('')}</div>
+      ${asg.some((a) => a.status === 'review') ? `<a class="btn ghost" id="toqueue" href="#/team/${t.team_id}/review">Open review queue</a>` : ''}
+      ${open ? '<button class="btn ghost danger" id="tcancelbtn">Cancel task (refund held stakes)</button>' : ''}` : '';
+  app.innerHTML = shell(`
+    <article class="detail card ${my?.status === 'failed' ? 'ashed' : ''}">
+      <a class="hint back" href="#/team/${t.team_id}">← ${esc(ctx.team.name)}</a>
+      <h2>${esc(t.title)}</h2>
+      ${t.details ? `<p class="details">${esc(t.details)}</p>` : ''}
+      ${t.cancelled_at ? '<div class="result meh">TASK CANCELLED<small>Held stakes were refunded.</small></div>' : ''}
+      ${open && left > 0 ? `<div class="countrow"><span class="count xl" data-deadline="${t.deadline}" data-endtext="DEADLINE PASSED">${fmtLeft(left)}</span><div class="lbl">to deadline</div></div>` : ''}
+      <dl class="meta">
+        <div><dt>Deadline</dt><dd>${fmtDate(t.deadline)}</dd></div>
+        <div><dt>Stake</dt><dd>${t.stake ? `${t.stake} Nerve` : 'none'}</dd></div>
+        <div><dt>Bonus</dt><dd>${t.bonus_pct}%${t.stake ? ` (+${Math.round(t.stake * t.bonus_pct / 100)})` : ''}</dd></div>
+        <div><dt>Attempts</dt><dd>${t.allow_resubmit ? `up to ${t.max_attempts}` : '1 (no resubmits)'}</dd></div>
+        <div class="wide"><dt>Assigned by</dt><dd>${esc(names[t.created_by]?.display_name || 'a coordinator')} · ${fmtDate(t.created_at)}</dd></div>
+      </dl>
+      ${mine}
+    </article>
+    ${crew}
+    ${proofs.length ? `<h2 class="sec">Your proof attempts</h2><div class="list">${proofs.map((p) => `
+      <div class="card proof">
+        <div class="ptop"><b>#${p.attempt_no}</b><span>${fmtDate(p.taken_at)}</span>
+          <span class="pill ${{ approved: 'survived', rejected: 'burned', pending: 'review', void: 'unchecked' }[p.review_status]}">${{ approved: 'approved', rejected: 'rejected', pending: 'waiting for review', void: 'closed' }[p.review_status]}</span></div>
+        ${p.note ? `<p class="hint">Your note: “${esc(p.note)}”</p>` : ''}
+        ${p.review_reason ? `<p>${p.review_status === 'rejected' ? 'Reason' : 'Reviewer'}: ${esc(p.review_reason)}</p>` : ''}
+        <button class="link" data-timg="${esc(p.storage_path)}">View photo</button>
+      </div>`).join('')}</div>` : ''}
+  `, 'teams');
+  startTicker();
+  badge();
+
+  $('#taccbtn') && ($('#taccbtn').onclick = async () => {
+    $('#taccbtn').disabled = true;
+    const { error } = await sb.rpc('respond_team_task', { p_assignment: my.id, p_accept: true });
+    if (error) { $('#taccbtn').disabled = false; return toast(errMsg(error), 'bad'); }
+    toast(`Accepted. ${t.stake} Nerve held.`, 'ok'); viewTeamTask(taskId);
+  });
+  $('#tdecbtn') && ($('#tdecbtn').onclick = async () => {
+    if (!confirm('Decline this task? No Nerve is taken; your reviewers will see it as declined.')) return;
+    const { error } = await sb.rpc('respond_team_task', { p_assignment: my.id, p_accept: false });
+    if (error) return toast(errMsg(error), 'bad');
+    toast('Declined.', 'ok'); viewTeamTask(taskId);
+  });
+  const handIn = async (path, note, hint) => {
+    hint && hint('Handing in your proof…');
+    await invokeFn('team-proof', { assignment_id: my.id, path, note: note || null });
+    toast('Proof sent. An admin or task manager will review it.', 'ok');
+    viewTeamTask(taskId);
+  };
+  $('#tfinishbtn') && ($('#tfinishbtn').onclick = async () => {
+    $('#tfinishbtn').disabled = true;
+    try { await handIn(pendingUpload, null); } catch (err) { $('#tfinishbtn').disabled = false; toast(errMsg(err), 'bad'); }
+  });
+  $('#tproofbtn') && ($('#tproofbtn').onclick = () => {
+    const note = $('#tnote')?.value.trim() || '';
+    let uploaded = null;
+    openCamera({
+      code: my.code,
+      submit: async (blob, hint) => {
+        if (!uploaded) {
+          const path = `${uid}/${my.id}/${crypto.randomUUID()}.jpg`;
+          const up = await sb.storage.from('team-proofs').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+          if (up.error) throw new Error(/row-level|policy|security/i.test(up.error.message) ? 'Upload refused: the task is closed, past its deadline, or out of attempts.' : up.error.message);
+          uploaded = path;
+        }
+        await handIn(uploaded, note, hint);
+      },
+    });
+  });
+  $('#tcancelbtn') && ($('#tcancelbtn').onclick = async () => {
+    if (!confirm('Cancel this task for everyone? Held stakes are refunded and waiting proofs are closed.')) return;
+    const { error } = await sb.rpc('cancel_team_task', { p_task: taskId });
+    if (error) return toast(errMsg(error), 'bad');
+    toast('Task cancelled. Stakes refunded.', 'ok'); viewTeamTask(taskId);
+  });
+  app.querySelectorAll('[data-timg]').forEach((b) => (b.onclick = async () => {
+    const { data, error } = await sb.storage.from('team-proofs').createSignedUrl(b.dataset.timg, 300);
+    if (error) return toast(errMsg(error), 'bad');
+    const ov = document.createElement('div'); ov.className = 'overlay';
+    ov.innerHTML = `<img alt="Proof photo" src="${esc(data.signedUrl)}"><button class="btn ghost">Close</button>`;
+    ov.onclick = () => ov.remove(); document.body.appendChild(ov);
+  }));
 }
 
 // ------------------------------------------------------------------ router
@@ -958,9 +1529,15 @@ async function route() {
     else if ((m = h.match(/^#\/dare\/([0-9a-f-]{36})/))) await viewDare(m[1]);
     else if ((m = h.match(/^#\/dare(?:\/(in|out|review))?/))) await viewDareList(m[1]);
     else if (h.startsWith('#/ranks')) await viewRanks();
+    else if (h.startsWith('#/teams')) await viewTeams();
+    else if ((m = h.match(/^#\/team\/([0-9a-f-]{36})\/new/))) await viewTeamTaskNew(m[1]);
+    else if ((m = h.match(/^#\/team\/([0-9a-f-]{36})(?:\/(tasks|members|review|settings))?/))) await viewTeam(m[1], m[2]);
+    else if ((m = h.match(/^#\/task\/([0-9a-f-]{36})/))) await viewTeamTask(m[1]);
+    else if ((m = h.match(/^#\/join\/([A-Za-z0-9]{4,12})/))) await viewJoin(m[1]);
+    else if (h.startsWith('#/inbox')) await viewInbox();
     else if ((m = h.match(/^#\/u\/([0-9a-f-]{36})/))) await viewProfile(m[1]);
     else if (h.startsWith('#/light')) await viewLight();
-    else if (h.startsWith('#/witness')) await viewWitness();
+    else if (h.startsWith('#/witness')) await viewInbox();
     else if (h.startsWith('#/history')) await viewHistory();
     else if (h.startsWith('#/profile')) await viewProfile();
     else await viewHome();
@@ -989,6 +1566,12 @@ sweepTimer = setInterval(() => {
     return;
   }
   badge();
+  if (/^#\/(team\/|task\/|inbox)/.test(h) && !/\/new$/.test(h)) {
+    const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || document.querySelector('.overlay');
+    const anyDue = [...document.querySelectorAll('[data-deadline]')].some((el) => new Date(el.dataset.deadline) < Date.now());
+    if (anyDue && !typing) route();
+    return;
+  }
   if (h === '#/' || h === '#' || h.startsWith('#/fuse/')) {
     const anyDue = [...document.querySelectorAll('[data-deadline]')].some((el) => new Date(el.dataset.deadline) < Date.now());
     if (anyDue) route();

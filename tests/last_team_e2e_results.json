@@ -1,0 +1,166 @@
+{
+  "base": "http://localhost:4173/",
+  "at": "2026-12-02T07:52:12.388Z",
+  "results": [
+    {
+      "name": "5 tabs: Fuses, Dare, Teams, Inbox, Profile",
+      "ok": true,
+      "detail": "home,dare,teams,inbox,profile"
+    },
+    {
+      "name": "A created a team, is admin, sees an 8-char invite code",
+      "ok": true,
+      "detail": "JYSHA43F"
+    },
+    {
+      "name": "invite link shows the team name before joining",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B joined by link and C by code, both as members",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "non-member D sees \"not found\" and reads 0 rows of the team",
+      "ok": true,
+      "detail": "0/0/0/0"
+    },
+    {
+      "name": "admin promoted B to task manager",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "member C: no New task / CSV buttons, no Review segment",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "member C: no role or remove buttons",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "member C cannot promote self via the API",
+      "ok": true,
+      "detail": "Only the team admin can change roles"
+    },
+    {
+      "name": "task manager assigned the task; C shows \"not accepted yet\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C sees Teams + Inbox badges",
+      "ok": true,
+      "detail": "1/1"
+    },
+    {
+      "name": "C sees the stake to hold before accepting, Nerve untouched (100)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "accept holds the stake (C 90)",
+      "ok": true,
+      "detail": "90"
+    },
+    {
+      "name": "proof sent -> IN REVIEW, no proof button, note kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "member does not see the AI advisory",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "member C cannot approve own proof via the API",
+      "ok": true,
+      "detail": "Only the admin or a task manager can review proof"
+    },
+    {
+      "name": "B sees Inbox badge for the proof",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "reviewer loads the private photo, sees age + note + code + AI advisory",
+      "ok": true,
+      "detail": "waiting 1m"
+    },
+    {
+      "name": "reject disabled until a reason is typed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C sees the rejection reason and 1 attempt left",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "approved: C gets stake + 20% back (90 + 12 = 102)",
+      "ok": true,
+      "detail": "102"
+    },
+    {
+      "name": "C holds 5 on the second task (97)",
+      "ok": true,
+      "detail": "97"
+    },
+    {
+      "name": "pg_cron failed the missed task (resolved_by missed)",
+      "ok": true,
+      "detail": "24 s"
+    },
+    {
+      "name": "C sees FAILED, stake lost (97)",
+      "ok": true,
+      "detail": "97"
+    },
+    {
+      "name": "dashboard: C score 1, 1 completed, 1 failed, 0 pending",
+      "ok": true,
+      "detail": "1|1|1|0"
+    },
+    {
+      "name": "task filters: Approved = chairs, Failed = gate",
+      "ok": true,
+      "detail": "E2E: stack the chairs | E2E: lock the gate"
+    },
+    {
+      "name": "CSV download: header + 2 rows with the right outcomes",
+      "ok": true,
+      "detail": "task_title,task_details,member,status,stake,bonus_pct,payout,attempts,max_attempts,deadline,resolved_by,resolved_at,last_review_reason,last_reviewed_by,task_cancelled,created_at,task_id,member_id || E2E: lock the gate,,Tester c,failed,5,20,0,0,1,2026-12-02T07:51:33.885127+00:00,missed,2026-12-02T07:"
+    },
+    {
+      "name": "CSV file name",
+      "ok": true,
+      "detail": "kamikaze-e2e-crew-tasks-2026-12-02.csv"
+    },
+    {
+      "name": "member cannot pull the export rows",
+      "ok": true,
+      "detail": "Only the admin or a task manager can export"
+    },
+    {
+      "name": "after leaving, C cannot open the team task",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no console errors",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "errors": [
+    "c: Failed to load resource: the server responded with a status of 403 ()",
+    "c: Failed to load resource: the server responded with a status of 403 ()",
+    "c: Failed to load resource: the server responded with a status of 403 ()"
+  ]
+}

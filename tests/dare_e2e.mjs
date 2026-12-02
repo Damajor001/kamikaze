@@ -47,14 +47,14 @@ async function oneShot(p) {
   await p.waitForSelector('#use:not([hidden])');
   await shot(p, '05-oneshot-camera');
   await p.click('#use');
-  await p.waitForSelector('text=PROOF SENT', { timeout: 60000 });
+  await p.waitForSelector('.result.meh:has-text("PROOF SENT")', { timeout: 60000 }); // the detail box, not the toast
   return warn;
 }
 
 try {
   const A = await login('a'), B = await login('b'), C = await login('c');
   check('3 users signed in at 100 Nerve', (await nerve(A)) === '100' && (await nerve(B)) === '100' && (await nerve(C)) === '100');
-  check('Dare + Ranks tabs present', await A.isVisible('[data-tab=dare]') && await A.isVisible('[data-tab=ranks]'));
+  check('Dare tab present, leaderboard linked from it', await A.isVisible('[data-tab=dare]') && !(await A.$('[data-tab=ranks]')));
 
   // ---- dare 1: A -> B (found by display name), accepted, one shot, approved
   const d1 = await sendDare(A, 'Tester b', 'E2E: 20 squats', 10, 15);
@@ -143,7 +143,7 @@ try {
   check('C can only read its own dare via REST', leak.length === 1, JSON.stringify(leak));
 
   // ---- leaderboard + wall of KIA
-  await C.click('[data-tab=ranks]');
+  await C.click('[data-tab=dare]'); await C.waitForSelector('#ranksbtn'); await C.click('#ranksbtn');
   await C.waitForSelector('.board .brow[data-uid]');
   const top = await C.$eval('.board .brow[data-uid]', (r) => [...r.querySelectorAll('span')].map((s) => s.textContent.trim()));
   check('leaderboard: B ranked 1 with 1 survived, 1 KIA', top[1].startsWith('Tester b') && top[2] === '1' && top[3] === '1', top.join('|'));

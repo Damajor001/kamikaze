@@ -180,3 +180,41 @@ textarea{resize:vertical;min-height:60px}
 .brow.me{background:#ff5a1412;box-shadow:inset 3px 0 0 var(--ember)}
 .kiacard h3{color:#ffb4a6}
 #darethem{margin-top:10px}
+
+/* ---------------------------------------------------------------- Stage 3: Teams + Inbox */
+.center{text-align:center}
+.linkrow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.linkrow.center{justify-content:center;margin:10px 0 4px}
+.sec.sm{font-size:15px;margin:20px 0 8px}
+.seg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.inrow{display:block} .inrow h3{margin:6px 0 2px}
+.teamcard{display:block} .teamcard h3{margin:0}
+.teamhead h2{font:700 26px var(--cond);letter-spacing:.04em;margin:0}
+.teamhead{margin-bottom:12px}
+.invite{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:10px;border-top:1px solid var(--line)}
+.form.row2{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.filters{margin:12px 0}
+.taskcard{display:block}
+.tally{display:flex;gap:10px;flex-wrap:wrap} .tally .ok,.mrow .ok{color:var(--ok)} .tally .bad,.mrow .bad{color:#ff6b57} .tally .rv{color:var(--warn)}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) 46px 30px 30px 30px;gap:6px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.mrow:last-child{border-bottom:0}
+.mrow.head{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.mrow span:nth-child(n+2):not(.macts){text-align:right}
+.mrow .nm{overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.mrow .nm small.pill{display:inline-block;margin-top:4px;font-size:9.5px;padding:2px 6px}
+.mrow .sv{font:700 18px var(--cond)}
+.macts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.btn.sm{padding:7px 10px;font-size:12.5px;letter-spacing:.08em;border-radius:9px}
+.arow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.arow:last-child{border-bottom:0} .arow .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qcard textarea{margin-top:8px}
+.qnote{font-style:italic;color:#e9e1d8;margin:6px 0}
+.assignees{display:grid;gap:6px;max-height:300px;overflow:auto;padding:2px}
+.check{display:flex!important;align-items:center;gap:10px;grid-template-columns:none!important;cursor:pointer}
+.check input{width:20px;height:20px;flex:none;accent-color:var(--ember);padding:0}
+.assignees .check{padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.assignees .check small{display:block}
+.detail .back{display:block;text-align:left;margin:0 0 4px}
+.details{white-space:pre-wrap;color:#d8d2cb;margin:0 0 10px}
+.notelbl{display:grid;gap:6px;text-align:left;font:600 13px var(--body);margin-top:10px}
+#tcancelbtn,#toqueue{width:100%;margin-top:10px}

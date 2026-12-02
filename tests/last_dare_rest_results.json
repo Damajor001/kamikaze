@@ -1,9 +1,9 @@
 {
-  "at": "2026-12-02T07:05:51Z",
+  "at": "2026-12-02T08:00:32Z",
   "ai_advisory": {
     "verdict": "pass",
     "reason": "The photo clearly shows the dare code written on a sheet of paper.",
-    "secs": 2.9
+    "secs": 2.7
   },
   "results": [
     {
@@ -29,7 +29,7 @@
     {
       "name": "REST: email search returns the player, never the email",
       "ok": true,
-      "detail": "[{'id': '41cf718a-bed4-48a3-bc8d-f1f2b1b9fa05', 'display_name': 'Tester a', 'nerve': 100}]"
+      "detail": "[{'id': 'cec1f2c4-0254-44d8-993a-cb44af4fccdd', 'display_name': 'Tester a', 'nerve': 100}]"
     },
     {
       "name": "REST: B accepts",
@@ -54,7 +54,7 @@
     {
       "name": "B uploads the one proof photo",
       "ok": true,
-      "detail": "(200, {'Key': 'dare-proofs/e3819f50-2c60-45e4-b145-5c1fd1d5d7d0/ae3678d8-d6d4-4aa6-88b2-8c6228efc3ea/71208586-085d-4b18-91c6-892102ef23f8.jpg', 'Id': 'be3ae1cd-f938-4142-b12f-26d43c738cee', 'version': 'fce630a4-2e73-4f2e-bfcb-835865ad1bd3'}"
+      "detail": "(200, {'Key': 'dare-proofs/a89e3275-cb65-436b-9884-674573bc0edf/71cfebca-2968-4af3-bbdf-a48078dc183d/520fde0a-a18e-4ae6-ba1b-a78a4f39adf1.jpg', 'Id': 'cef34449-bb9f-40c4-948f-9692266b2343', 'version': 'dd2685eb-9529-414d-b14f-aa34de7b38c1'}"
     },
     {
       "name": "B's second upload refused (one shot)",
@@ -69,12 +69,12 @@
     {
       "name": "dare-proof records proof -> review; AI advisory stored",
       "ok": true,
-      "detail": "{'verdict': 'pass', 'reason': 'The photo clearly shows the dare code written on a sheet of paper.', 'secs': 2.9}"
+      "detail": "{'verdict': 'pass', 'reason': 'The photo clearly shows the dare code written on a sheet of paper.', 'secs': 2.7}"
     },
     {
       "name": "real AI advisory on a paper photo with the code = pass",
       "ok": true,
-      "detail": "{'verdict': 'pass', 'reason': 'The photo clearly shows the dare code written on a sheet of paper.', 'secs': 2.9}"
+      "detail": "{'verdict': 'pass', 'reason': 'The photo clearly shows the dare code written on a sheet of paper.', 'secs': 2.7}"
     },
     {
       "name": "second dare-proof submission blocked",
@@ -184,7 +184,7 @@
     {
       "name": "Wall of KIA visible to a third party, task + challenger only",
       "ok": true,
-      "detail": "[{'at': '2026-12-02T07:05:00.035294+00:00', 'task': 'Cron no-proof test', 'challenger': 'Tester a'}]"
+      "detail": "[{'at': '2026-12-02T08:00:00.248628+00:00', 'task': 'Cron no-proof test', 'challenger': 'Tester a'}]"
     }
   ]
 }

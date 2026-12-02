@@ -1,0 +1,240 @@
+{
+  "at": "2026-12-02T07:40:36Z",
+  "ai_advisory": {
+    "verdict": "pass",
+    "reason": "The photo clearly shows a sheet of paper with the task code written on it, held up to the camera.",
+    "secs": 2.7
+  },
+  "results": [
+    {
+      "name": "REST: anon cannot create a team",
+      "ok": true,
+      "detail": "(401, 'permission denied for function create_team')"
+    },
+    {
+      "name": "REST: A creates a team",
+      "ok": true,
+      "detail": "2UGDFL7Y"
+    },
+    {
+      "name": "REST: admin promotes B to task manager",
+      "ok": true,
+      "detail": "None"
+    },
+    {
+      "name": "REST: member cannot promote self",
+      "ok": true,
+      "detail": "Only the team admin can change roles"
+    },
+    {
+      "name": "REST: non-member cannot read the team",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "REST: non-member cannot read members",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "REST: member reads the 3 members",
+      "ok": true,
+      "detail": "[{'user_id': 'cec1f2c4-0254-44d8-993a-cb44af4fccdd', 'role': 'admin'}, {'user_id': '89feacb5-b755-49af-a12e-a4b2bcb61085', 'role': 'member'}, {'user_id': 'a89e3275-cb65-436b-9884-674573bc0edf', 'role': 'manager'}]"
+    },
+    {
+      "name": "REST: anon reads no teams",
+      "ok": true,
+      "detail": "(401, {'code': '42501', 'details': None, 'hint': 'Grant the required privileges to the current role with: GRANT SELECT ON public.teams TO anon;', 'message': 'permission denied for table teams'})"
+    },
+    {
+      "name": "REST: non-member cannot insert themselves as admin",
+      "ok": true,
+      "detail": "(403, 'permission denied for table team_members')"
+    },
+    {
+      "name": "REST: task manager assigns a staked task",
+      "ok": true,
+      "detail": "452bed8a-1926-404a-b81c-daf3a3363d92"
+    },
+    {
+      "name": "REST: non-member cannot accept the task",
+      "ok": true,
+      "detail": "Task not found"
+    },
+    {
+      "name": "REST: C accepts, stake held",
+      "ok": true,
+      "detail": "None"
+    },
+    {
+      "name": "storage: non-member cannot upload a proof for the task",
+      "ok": true,
+      "detail": "(400, {'statusCode': '403', 'error': 'Unauthorized', 'message': 'new row violates row-level security policy', 'code': 'AccessDenied'})"
+    },
+    {
+      "name": "storage: reviewer cannot upload into the member's folder",
+      "ok": true,
+      "detail": "(400, {'statusCode': '403', 'error': 'Unauthorized', 'message': 'new row violates row-level security policy', 'code': 'AccessDenied'})"
+    },
+    {
+      "name": "storage: C uploads the proof photo",
+      "ok": true,
+      "detail": "(200, {'Key': 'team-proofs/89feacb5-b755-49af-a12e-a4b2bcb61085/88e70e1b-b5a6-4278-9836-8dee9001fd1c/c87dd7c0-b1fc-491f-9b89-acde710fd31d.jpg', 'Id': '5f416dbe-d675-43a9-861a-ec291f4c99a0', 'version': '0de5bb7a-0672-482c-920c-5e10e0c8e768'}"
+    },
+    {
+      "name": "storage: second upload refused (max 1 attempt = 1 object)",
+      "ok": true,
+      "detail": "(400, {'statusCode': '403', 'error': 'Unauthorized', 'message': 'new row violates row-level security policy', 'code': 'AccessDenied'})"
+    },
+    {
+      "name": "team-proof refuses unauthenticated calls",
+      "ok": true,
+      "detail": "(401, {'error': 'Not signed in'})"
+    },
+    {
+      "name": "team-proof refuses a non-assignee",
+      "ok": true,
+      "detail": "(400, {'error': 'Task not found'})"
+    },
+    {
+      "name": "team-proof records the proof -> review; AI advisory stored",
+      "ok": true,
+      "detail": "{'verdict': 'pass', 'reason': 'The photo clearly shows a sheet of paper with the task code written on it, held up to the camera.', 'secs': 2.7}"
+    },
+    {
+      "name": "real AI advisory on a paper photo with the code = pass",
+      "ok": true,
+      "detail": "{'verdict': 'pass', 'reason': 'The photo clearly shows a sheet of paper with the task code written on it, held up to the camera.', 'secs': 2.7}"
+    },
+    {
+      "name": "same photo cannot be submitted twice",
+      "ok": true,
+      "detail": "(400, {'error': 'This photo was already submitted'})"
+    },
+    {
+      "name": "assignment in review after 1 attempt",
+      "ok": true,
+      "detail": "[{'status': 'review', 'attempts': 1}]"
+    },
+    {
+      "name": "storage: task manager can open the proof photo",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "storage: the member can open their own photo",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "storage: non-member cannot open the photo",
+      "ok": true,
+      "detail": "(400, {'statusCode': '404', 'error': 'not_found', 'message': 'Object not found', 'code': 'NoSuchKey'})"
+    },
+    {
+      "name": "storage: anon cannot open the photo",
+      "ok": true,
+      "detail": "400"
+    },
+    {
+      "name": "REST: non-member cannot read the proof row",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "REST: reviewer reads the proof row with the note + AI advisory",
+      "ok": true,
+      "detail": "[{'id': '9f2dc515-8c37-4283-89bd-4ba87a454c70', 'note': 'Paper with the code', 'ai_verdict': 'pass'}]"
+    },
+    {
+      "name": "REST: member cannot approve",
+      "ok": true,
+      "detail": "Only the admin or a task manager can review proof"
+    },
+    {
+      "name": "REST: member cannot PATCH the assignment",
+      "ok": true,
+      "detail": "(403, 'permission denied for table task_assignments')"
+    },
+    {
+      "name": "REST: member cannot PATCH their score",
+      "ok": true,
+      "detail": "(403, 'permission denied for table team_members')"
+    },
+    {
+      "name": "client cannot call internal submit_team_proof_internal",
+      "ok": true,
+      "detail": "(403, 'permission denied for function submit_team_proof_internal')"
+    },
+    {
+      "name": "client cannot call internal set_team_proof_ai",
+      "ok": true,
+      "detail": "(403, 'permission denied for function set_team_proof_ai')"
+    },
+    {
+      "name": "client cannot call internal team_sweep",
+      "ok": true,
+      "detail": "(403, 'permission denied for function team_sweep')"
+    },
+    {
+      "name": "client cannot call internal _ta_approve",
+      "ok": true,
+      "detail": "(403, 'permission denied for function _ta_approve')"
+    },
+    {
+      "name": "REST: task manager approves",
+      "ok": true,
+      "detail": "None"
+    },
+    {
+      "name": "C Nerve 102 after approve (90 + 12)",
+      "ok": true,
+      "detail": "[{'nerve': 102}]"
+    },
+    {
+      "name": "REST: reviewer export has the 1 row, approved",
+      "ok": true,
+      "detail": "[{'task_id': '452bed8a-1926-404a-b81c-daf3a3363d92', 'task_title': 'Write the task code on a sheet of paper', 'task_details': 'Hold it up to the camera', 'created_at': '2026-12-02T07:39:32.827621+00:00', 'deadline': '2026-12-02T08:39:32+00:"
+    },
+    {
+      "name": "REST: member cannot export",
+      "ok": true,
+      "detail": "Only the admin or a task manager can export"
+    },
+    {
+      "name": "pending-review task recorded",
+      "ok": true,
+      "detail": "(200, None)"
+    },
+    {
+      "name": "pg_cron: accepted task past the deadline with no proof -> failed (missed)",
+      "ok": true,
+      "detail": "{'status': 'failed', 'resolved_by': 'missed', 'stake_held': 6, 'payout': 0}"
+    },
+    {
+      "name": "pg_cron: unanswered staked task -> failed (not_accepted), nothing held",
+      "ok": true,
+      "detail": "{'status': 'failed', 'resolved_by': 'not_accepted', 'stake_held': 0, 'payout': 0}"
+    },
+    {
+      "name": "pg_cron: 2-day-old pending proof is NOT auto-approved (still review)",
+      "ok": true,
+      "detail": "{'status': 'review', 'resolved_by': None, 'stake_held': 0, 'payout': None}"
+    },
+    {
+      "name": "C Nerve 96 after cron (102 - 6 stake lost; unanswered took nothing)",
+      "ok": true,
+      "detail": "[{'nerve': 96}]"
+    },
+    {
+      "name": "dashboard: C 1 completed / 2 failed / 1 pending, score 1",
+      "ok": true,
+      "detail": "{'user_id': '89feacb5-b755-49af-a12e-a4b2bcb61085', 'display_name': 'Tester c', 'role': 'member', 'score': 1, 'completed': 1, 'failed': 2, 'pending': 1, 'joined_at': '2026-12-02T07:39:30.53849+00:00'}"
+    },
+    {
+      "name": "reviewer queue lists the waiting proof",
+      "ok": true,
+      "detail": "[{'id': '1d5405bc-df71-41ba-96e7-07930fba98c4', 'submitted_at': '2026-11-30T07:39:50.786514+00:00'}]"
+    }
+  ]
+}

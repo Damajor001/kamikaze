@@ -19,7 +19,7 @@
     {
       "name": "fuse lit, code shown big",
       "ok": true,
-      "detail": "FLARE-79"
+      "detail": "BLAZE-14"
     },
     {
       "name": "stake held (nerve 75)",
@@ -37,7 +37,7 @@
       "detail": ""
     },
     {
-      "name": "B sees witness badge",
+      "name": "B sees Inbox badge (witness request)",
       "ok": true,
       "detail": ""
     },

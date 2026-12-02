@@ -79,8 +79,8 @@ try {
   // B approves in witness inbox
   const B = await newUser('kmz-test-b@example.com', 'TestPass-b-9182');
   await B.waitForTimeout(1000);
-  check('B sees witness badge', (await B.textContent('#wbadge')).trim() === '1');
-  await B.click('[data-tab=witness]');
+  check('B sees Inbox badge (witness request)', (await B.textContent('#ibadge')).trim() === '1');
+  await B.click('[data-tab=inbox]');
   await B.waitForSelector('.wit', { timeout: 15000 });
   const imgOk = await B.$eval('.witimg', (i) => new Promise((r) => (i.complete ? r(i.naturalWidth > 0) : (i.onload = () => r(true), i.onerror = () => r(false)))));
   check('witness can load the private proof photo', imgOk);
@@ -117,7 +117,7 @@ try {
   const finished = (await A.textContent('#nerve')).trim() === '105' ? 2 : 1;
 
   // history + profile render
-  await A.click('[data-tab=history]'); await A.waitForSelector('.hist');
+  await A.click('[data-tab=home]'); await A.waitForSelector('#histlink'); await A.click('#histlink'); await A.waitForSelector('.hist');
   check('history lists finished fuses', (await A.$$('.hist')).length === finished, finished);
   await A.click('[data-tab=profile]'); await A.waitForSelector('.prof');
   await shot(A, '09-profile');

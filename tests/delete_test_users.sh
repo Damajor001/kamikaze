@@ -14,4 +14,6 @@ for id in $IDS; do
 done
 echo "select (select count(*) from auth.users where email like 'kmz-test-%') users, (select count(*) from public.profiles) profiles,
  (select count(*) from public.fuses) fuses, (select count(*) from public.proofs) proofs, (select count(*) from public.dares) dares,
- (select count(*) from storage.objects where bucket_id in ('proofs','dare-proofs')) objects;" | scripts/sql.sh -
+ (select count(*) from public.teams t join auth.users u on u.id = t.owner_id where u.email like 'kmz-test-%') test_teams,
+ (select count(*) from public.task_assignments a join auth.users u on u.id = a.user_id where u.email like 'kmz-test-%') test_assignments,
+ (select count(*) from storage.objects where bucket_id in ('proofs','dare-proofs','team-proofs')) objects;" | scripts/sql.sh -

@@ -1,7 +1,7 @@
 {
   "name": "kamikaze",
-  "version": "0.2.0",
-  "description": "KAMIKAZE - commit, then risk losing it. Stage 1: Burn, Stage 2: Dare.",
+  "version": "0.3.0",
+  "description": "KAMIKAZE - commit, then risk losing it. Stage 1: Burn, Stage 2: Dare, Stage 3: Team Tasks.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
