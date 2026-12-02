@@ -1,0 +1,147 @@
+{
+  "base": "http://localhost:4173/",
+  "at": "2026-12-02T07:01:29.870Z",
+  "results": [
+    {
+      "name": "3 users signed in at 100 Nerve",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Dare + Ranks tabs present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A sent dare by name search, stake held (90)",
+      "ok": true,
+      "detail": "RAVEN-86"
+    },
+    {
+      "name": "B sees Dare inbox badge 1",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "B accepted, stake held (85), ONE SHOT warning shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ONE SHOT confirm before capture",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "proof sent -> waiting on challenger, no second shot button",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "AI advisory shown (does not decide)",
+      "ok": true,
+      "detail": "AI checking…"
+    },
+    {
+      "name": "second proof upload blocked by storage policy",
+      "ok": true,
+      "detail": "new row violates row-level security policy"
+    },
+    {
+      "name": "A sees review badge",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "To review tab lists 1 proof",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "challenger loads the private proof photo",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "AI advisory visible to challenger",
+      "ok": true,
+      "detail": "AI: doubts it\n      Code RAVEN-86 not readable and task not shown. The photo shows a green screen with a pie chart, not evidence of 20 squats.Advisory only. The challenger decides."
+    },
+    {
+      "name": "reject disabled without a reason",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "approved: B takes pot (85+25=110), streak 1",
+      "ok": true,
+      "detail": "110"
+    },
+    {
+      "name": "A stake held for dare 2 (70)",
+      "ok": true,
+      "detail": "70"
+    },
+    {
+      "name": "A sees DECLINED without reload (realtime/polling)",
+      "ok": true,
+      "detail": "2.7 s"
+    },
+    {
+      "name": "decline refunded A (90)",
+      "ok": true,
+      "detail": "90"
+    },
+    {
+      "name": "reject enabled once a reason is typed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rejected: C gets pot back (110)",
+      "ok": true,
+      "detail": "110"
+    },
+    {
+      "name": "B shown KIA with the reason",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B Nerve after KIA (100)",
+      "ok": true,
+      "detail": "100"
+    },
+    {
+      "name": "third party (C) cannot open A-B dare",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C can only read its own dare via REST",
+      "ok": true,
+      "detail": "[{\"id\":\"7c19b3c0-37df-40f5-9526-676ffe0b515c\",\"task\":\"E2E: handstand 10s\"}]"
+    },
+    {
+      "name": "leaderboard: B ranked 1 with 1 survived, 1 KIA",
+      "ok": true,
+      "detail": "1|Tester b|1|1|100"
+    },
+    {
+      "name": "Wall of KIA shows task + challenger, no photos",
+      "ok": true,
+      "detail": "KIAWed, Dec 2, 07:01 AM E2E: handstand 10sDared by Tester c"
+    },
+    {
+      "name": "public profile shows Dare me button for others",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no console errors",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "errors": []
+}

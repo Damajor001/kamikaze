@@ -86,6 +86,8 @@ async function pendingWitnessCount() {
 function shell(inner, active) {
   const tabs = [
     ['#/', 'Fuses', 'home'],
+    ['#/dare', 'Dare', 'dare'],
+    ['#/ranks', 'Ranks', 'ranks'],
     ['#/witness', 'Witness', 'witness'],
     ['#/history', 'History', 'history'],
     ['#/profile', 'Profile', 'profile'],
@@ -99,7 +101,7 @@ function shell(inner, active) {
     </div>
   </header>
   <main class="page">${inner}</main>
-  <nav class="tabs">${tabs.map(([h, l, k]) => `<a href="${h}" class="${active === k ? 'on' : ''}" data-tab="${k}">${l}${k === 'witness' ? '<i id="wbadge"></i>' : ''}</a>`).join('')}</nav>`;
+  <nav class="tabs">${tabs.map(([h, l, k]) => `<a href="${h}" class="${active === k ? 'on' : ''}" data-tab="${k}">${l}${k === 'witness' ? '<i id="wbadge" class="badge"></i>' : ''}${k === 'dare' ? '<i id="dbadge" class="badge"></i>' : ''}</a>`).join('')}</nav>`;
 }
 
 function startTicker() {
@@ -107,7 +109,7 @@ function startTicker() {
   const tick = () => {
     document.querySelectorAll('[data-deadline]').forEach((el) => {
       const left = new Date(el.dataset.deadline) - Date.now();
-      el.textContent = left > 0 ? fmtLeft(left) : (el.dataset.status === 'review' ? 'WITNESS REVIEW' : 'BURNING…');
+      el.textContent = left > 0 ? fmtLeft(left) : (el.dataset.endtext || (el.dataset.status === 'review' ? 'WITNESS REVIEW' : 'BURNING…'));
       const card = el.closest('[data-fuse]');
       if (card) {
         const f = { deadline: el.dataset.deadline, created_at: card.dataset.created, status: el.dataset.status };
@@ -188,9 +190,11 @@ async function viewHome() {
 }
 
 async function badge() {
-  const n = await pendingWitnessCount().catch(() => 0);
-  const b = document.getElementById('wbadge');
-  if (b) { b.textContent = n || ''; b.className = n ? 'on' : ''; }
+  const [n, inbox] = await Promise.all([pendingWitnessCount().catch(() => 0), dareInbox()]);
+  const setB = (id, v) => { const b = document.getElementById(id); if (b) { b.textContent = v || ''; b.className = 'badge' + (v ? ' on' : ''); } };
+  setB('wbadge', n);
+  setB('dbadge', inbox.badge);
+  return inbox;
 }
 
 async function viewLight() {
@@ -315,7 +319,20 @@ async function viewFuse(id) {
   `, 'home');
   startTicker();
 
-  $('#proofbtn') && ($('#proofbtn').onclick = () => openCamera(f));
+  $('#proofbtn') && ($('#proofbtn').onclick = () => openCamera({
+    code: f.code,
+    submit: async (blob, hint) => {
+      const path = `${session.user.id}/${f.id}/${crypto.randomUUID()}.jpg`;
+      const up = await sb.storage.from('proofs').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+      if (up.error) throw up.error;
+      hint('AI is checking your proof…');
+      const data = await invokeFn('check-proof', { fuse_id: f.id, path });
+      if (data.verdict === 'pass') toast(`Survived! +${bonusFor(f.stake)} bonus`, 'ok');
+      else if (data.verdict === 'unavailable') toast('AI check unavailable. See your options below.', 'warn');
+      else toast(`Not accepted: ${data.reason}`, 'bad');
+      viewFuse(f.id);
+    },
+  }));
   $('#witbtn') && ($('#witbtn').onclick = async () => {
     const { error } = await sb.rpc('send_to_witness', { p_proof: last.id });
     if (error) return toast(errMsg(error), 'bad');
@@ -341,18 +358,29 @@ async function showPhoto(path) {
 }
 
 // ------------------------------------------------------------------ camera
+// Shared live-camera capture (Burn + Dare). opts: { code, oneShot, submit(blob, hint) }
+async function invokeFn(name, body) {
+  const { data, error } = await sb.functions.invoke(name, { body });
+  if (error) {
+    let m = error.message;
+    try { m = (await error.context.json()).error || m; } catch (_) {}
+    throw new Error(m);
+  }
+  return data;
+}
+
 function openCamera(f) {
   const ov = document.createElement('div');
-  ov.className = 'overlay cam';
+  ov.className = 'overlay cam' + (f.oneShot ? ' oneshot' : '');
   ov.innerHTML = `
-    <div class="camhead"><span>Show the task + <b class="code sm">${esc(f.code)}</b></span><button class="x" aria-label="Close">✕</button></div>
+    <div class="camhead"><span>${f.oneShot ? '<b class="oneshot-tag">ONE SHOT</b> ' : ''}Show the task + <b class="code sm">${esc(f.code)}</b></span><button class="x" aria-label="Close">✕</button></div>
     <video playsinline autoplay muted></video>
     <canvas hidden></canvas>
     <img class="preview" hidden alt="Captured proof">
     <p class="hint camhint">Starting camera…</p>
     <div class="camctl">
       <button class="btn fire" id="snap" disabled>Capture</button>
-      <button class="btn fire" id="use" hidden>Use this photo</button>
+      <button class="btn fire" id="use" hidden>${f.oneShot ? 'Send. This is final' : 'Use this photo'}</button>
       <button class="btn ghost" id="retake" hidden>Retake</button>
       <label class="btn ghost" id="fallback" hidden>Open camera app<input type="file" accept="image/*" capture="environment" hidden></label>
     </div>`;
@@ -368,7 +396,7 @@ function openCamera(f) {
     img.src = URL.createObjectURL(b); img.hidden = false; video.hidden = true;
     $('#snap', ov).hidden = true; $('#use', ov).hidden = false; $('#retake', ov).hidden = !stream;
     $('#fallback', ov).hidden = !!stream;
-    hint.textContent = `Check the code ${f.code} is readable, then send.`;
+    hint.textContent = f.oneShot ? `Nothing is sent yet. Check the code ${f.code} is readable: once you send, there is no second try.` : `Check the code ${f.code} is readable, then send.`;
   };
 
   const useFallback = (why) => {
@@ -408,21 +436,8 @@ function openCamera(f) {
     $('#use', ov).disabled = true; $('#retake', ov).disabled = true;
     hint.innerHTML = '<span class="spin"></span> Uploading proof…';
     try {
-      const path = `${session.user.id}/${f.id}/${crypto.randomUUID()}.jpg`;
-      const up = await sb.storage.from('proofs').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
-      if (up.error) throw up.error;
-      hint.innerHTML = '<span class="spin"></span> AI is checking your proof…';
-      const { data, error } = await sb.functions.invoke('check-proof', { body: { fuse_id: f.id, path } });
-      if (error) {
-        let m = error.message;
-        try { m = (await error.context.json()).error || m; } catch (_) {}
-        throw new Error(m);
-      }
+      await f.submit(blob, (t) => { hint.innerHTML = `<span class="spin"></span> ${esc(t)}`; });
       close();
-      if (data.verdict === 'pass') toast(`Survived! +${bonusFor(f.stake)} bonus`, 'ok');
-      else if (data.verdict === 'unavailable') toast('AI check unavailable. See your options below.', 'warn');
-      else toast(`Not accepted: ${data.reason}`, 'bad');
-      viewFuse(f.id);
     } catch (err) {
       hint.textContent = errMsg(err);
       $('#use', ov).disabled = false; $('#retake', ov).disabled = false;
@@ -518,7 +533,9 @@ async function viewProfile(uid) {
       <h2>${esc(p.display_name)}</h2>
       <p class="hint">${own ? esc(session.user.email) : 'KAMIKAZE player'}</p>
       <div class="hero sm"><div><div class="big">${p.nerve}</div><div class="lbl">Nerve</div></div><div><div class="big">${p.streak}</div><div class="lbl">Streak</div></div><div><div class="big">${p.best_streak}</div><div class="lbl">Best</div></div></div>
-      <p class="hint">${p.survived} survived · ${p.burned} burned</p>
+      <p class="hint">Fuses: ${p.survived} survived · ${p.burned} burned</p>
+      <p class="hint">Dares: <b>${p.dares_survived ?? 0}</b> survived · <b class="kiat">${p.kia ?? 0}</b> KIA</p>
+      ${!own ? `<a class="btn fire" id="darethem" href="#/dare/send/${p.id}">Dare ${esc(p.display_name)}</a>` : ''}
       ${own ? `<div class="actions row"><button class="btn ghost" id="share">Copy profile link</button><button class="btn ghost" id="rename">Rename</button><button class="btn ghost" id="out">Sign out</button></div>` : ''}
     </section>
     <h2 class="sec">Wall of forfeits</h2>
@@ -526,7 +543,12 @@ async function viewProfile(uid) {
       <div class="card forfeit ashed"><div class="ptop"><b>BURNED</b><span>${fmtDate(x.burned_at)}</span></div>
         <h3>“${esc(x.forfeit_note)}”</h3><p class="hint">Failed: ${esc(x.title)} · lost ${x.stake} Nerve</p></div>`).join('')}</div>`
       : '<div class="empty card">Clean record. No forfeits revealed.</div>'}
-  `, 'profile');
+    <h2 class="sec">Wall of KIA</h2>
+    ${(p.kia_wall || []).length ? `<div class="list" id="kiawall">${p.kia_wall.map((x) => `
+      <div class="card kiacard ashed"><div class="ptop"><b class="kiat">KIA</b><span>${fmtDate(x.at)}</span></div>
+        <h3>${esc(x.task)}</h3><p class="hint">Dared by ${esc(x.challenger)}</p></div>`).join('')}</div>`
+      : '<div class="empty card">No dares lost. Yet.</div>'}
+  `, own ? 'profile' : 'ranks');
   if (own) {
     $('#out').onclick = () => sb.auth.signOut();
     $('#share').onclick = async () => {
@@ -543,6 +565,388 @@ async function viewProfile(uid) {
   }
 }
 
+// ------------------------------------------------------------------ dare (Stage 2)
+const AUTO_APPROVE_MS = 24 * 3600 * 1000;
+let currentDare = null; // { id, status, ai_verdict } of the open detail screen (for realtime refresh)
+let rtChannel = null;
+let rtTimer = null;
+
+async function dareInbox() {
+  let data = null;
+  try { ({ data } = await sb.rpc('dare_inbox')); } catch (_) { /* offline */ }
+  return data || { incoming: 0, to_review: 0, my_shot: 0, unseen: 0, badge: 0 };
+}
+async function sweepDares() { try { await sb.rpc('sweep_my_dares'); } catch (_) { /* cron covers it */ } }
+async function namesFor(ids) {
+  const names = {};
+  const uniq = [...new Set(ids.filter(Boolean))];
+  if (uniq.length) {
+    const { data } = await sb.from('profiles').select('id,display_name,nerve').in('id', uniq);
+    data?.forEach((r) => (names[r.id] = r));
+  }
+  return names;
+}
+
+function startRealtime() {
+  if (rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; }
+  if (!session) return;
+  try {
+    rtChannel = sb.channel(`dares-${session.user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'dares' }, (payload) => {
+        clearTimeout(rtTimer);
+        rtTimer = setTimeout(() => {
+          badge();
+          const h = location.hash || '#/';
+          const row = payload.new || {};
+          if (currentDare && h.startsWith(`#/dare/${currentDare.id}`)) {
+            if (row.id === currentDare.id && (row.status !== currentDare.status || row.ai_verdict !== currentDare.ai_verdict)) route();
+          } else if (/^#\/dare(\/(in|out|review))?$/.test(h)) route();
+        }, 400);
+      })
+      .subscribe();
+  } catch (_) { /* polling every 30 s covers it */ }
+}
+
+function dareLabel(d, iAmCh) {
+  return ({
+    pending: iAmCh ? ['waiting for answer', 'review'] : ['answer it', 'hot'],
+    accepted: iAmCh ? ["they're on it", 'review'] : ['your one shot', 'hot'],
+    review: iAmCh ? ['judge the proof', 'hot'] : ['being judged', 'review'],
+    survived: ['survived', 'survived'],
+    kia: ['KIA', 'burned'],
+    declined: ['declined', 'unchecked'],
+    expired: ['expired', 'unchecked'],
+  })[d.status] || [d.status, ''];
+}
+function dareClock(d) {
+  if (['pending', 'accepted'].includes(d.status)) return { at: d.deadline, end: d.status === 'pending' ? 'EXPIRING…' : 'TIME UP…', lbl: d.status === 'pending' ? 'to answer' : 'to send proof' };
+  if (d.status === 'review' && d.submitted_at) return { at: new Date(new Date(d.submitted_at).getTime() + AUTO_APPROVE_MS).toISOString(), end: 'AUTO-APPROVING…', lbl: 'until auto-approve' };
+  return null;
+}
+
+function dareCard(d, names) {
+  const uid = session.user.id;
+  const iAmCh = d.challenger_id === uid;
+  const other = names[iAmCh ? d.target_id : d.challenger_id]?.display_name || 'A player';
+  const [lbl, cls] = dareLabel(d, iAmCh);
+  const unseen = iAmCh ? !d.seen_challenger : !d.seen_target;
+  const clk = dareClock(d);
+  return `
+  <a class="card darecard ${['kia'].includes(d.status) ? 'ashed' : ''}" href="#/dare/${d.id}" data-dare="${d.id}">
+    <div class="ptop"><span class="who">${iAmCh ? `You → <b>${esc(other)}</b>` : `<b>${esc(other)}</b> → you`}</span>
+      <span class="pill ${cls}">${esc(lbl)}</span>${unseen ? '<i class="dot" title="New"></i>' : ''}</div>
+    <h3>${esc(d.task)}</h3>
+    <div class="fuse-bot"><span class="stake">${d.challenger_stake + d.target_stake} <small>NERVE POT</small></span>
+      ${clk ? `<span class="count sm" data-deadline="${clk.at}" data-endtext="${clk.end}">${fmtLeft(new Date(clk.at) - Date.now())}</span>` : `<span class="hint">${d.resolved_at ? fmtDate(d.resolved_at) : ''}</span>`}</div>
+  </a>`;
+}
+
+function dareSeg(active, inbox) {
+  const segs = [['send', 'Send dare', 0], ['in', 'Incoming', (inbox.incoming || 0) + (inbox.my_shot || 0)], ['out', 'Outgoing', 0], ['review', 'To review', inbox.to_review || 0]];
+  return `<div class="seg four">${segs.map(([k, l, n]) => `<a href="#/dare/${k}" class="${active === k ? 'on' : ''}" data-seg="${k}">${l}${n ? `<i class="badge on">${n}</i>` : ''}</a>`).join('')}</div>`;
+}
+
+async function viewDareList(which) {
+  await sweepDares();
+  await loadMe();
+  const uid = session.user.id;
+  const inbox = await dareInbox();
+  if (!which) which = inbox.to_review ? 'review' : 'in';
+  currentDare = null;
+  let q = sb.from('dares').select('*');
+  if (which === 'in') q = q.eq('target_id', uid);
+  else if (which === 'out') q = q.eq('challenger_id', uid);
+  else q = q.eq('challenger_id', uid).eq('status', 'review');
+  const { data: rows, error } = await q.order('created_at', { ascending: false }).limit(100);
+  if (error) throw error;
+  const order = { pending: 0, accepted: 1, review: 2 };
+  rows.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
+  const names = await namesFor(rows.flatMap((d) => [d.challenger_id, d.target_id]));
+  const open = rows.filter((d) => ['pending', 'accepted', 'review'].includes(d.status));
+  const done = rows.filter((d) => !['pending', 'accepted', 'review'].includes(d.status));
+  const empty = { in: 'No dares sent your way yet.', out: 'You have not dared anyone yet.', review: 'No proof waiting for your verdict.' }[which];
+  app.innerHTML = shell(`
+    <h2 class="sec">Dare</h2>
+    ${dareSeg(which, inbox)}
+    ${which === 'out' ? '<a href="#/dare/send" class="btn fire xl" id="newdare">Dare someone</a>' : ''}
+    ${open.length ? `<div class="list">${open.map((d) => dareCard(d, names)).join('')}</div>` : (done.length ? '' : `<div class="empty card">${empty}</div>`)}
+    ${done.length ? `<h2 class="sec">Finished</h2><div class="list">${done.map((d) => dareCard(d, names)).join('')}</div>` : ''}
+  `, 'dare');
+  startTicker();
+  badge();
+}
+
+function wireDeadline(form, presets) {
+  const dl = form.deadline;
+  const toLocal = (d) => { const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 16); };
+  dl.min = toLocal(new Date(Date.now() + MIN_MS));
+  dl.max = toLocal(new Date(Date.now() + MAX_MS));
+  dl.value = toLocal(new Date(Date.now() + 24 * 60 * 60000));
+  form.querySelectorAll('.chips button[data-v]').forEach((b) => (b.onclick = () => {
+    let d;
+    if (b.dataset.v === 'tonight') { d = new Date(); d.setHours(23, 59, 0, 0); if (d - Date.now() < MIN_MS) d = new Date(d.getTime() + 86400000); }
+    else d = new Date(Date.now() + (+b.dataset.v) * 60000 + 30000);
+    dl.value = toLocal(d);
+    form.querySelectorAll('.chips button[data-v]').forEach((x) => x.classList.toggle('on', x === b));
+  }));
+}
+
+async function viewDareSend(preTarget) {
+  await loadMe();
+  currentDare = null;
+  const inbox = await dareInbox();
+  const presets = [['15m', 15], ['1h', 60], ['3h', 180], ['Tonight 23:59', 'tonight'], ['24h', 1440], ['3d', 4320], ['7d', 10080]];
+  app.innerHTML = shell(`
+    <h2 class="sec">Dare</h2>
+    ${dareSeg('send', inbox)}
+    <form id="df" class="card form" autocomplete="off">
+      <label>Who are you daring? <span class="hint">(display name or exact email)</span>
+        <input name="q" id="dq" placeholder="Search players" maxlength="80"></label>
+      <div id="dres" class="results"></div>
+      <div id="dpick" class="pick" hidden></div>
+      <label>The dare<input name="task" required maxlength="120" placeholder="e.g. Do 50 pushups in one go"></label>
+      <label>Deadline <span class="hint">(they must accept and send proof before it)</span></label>
+      <div class="chips">${presets.map(([l, v]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</div>
+      <input name="deadline" type="datetime-local" required>
+      <label>Your stake <span class="hint">(5 – ${me.nerve} Nerve, held now)</span>
+        <div class="stakerow"><input name="stake" type="range" min="5" max="${Math.max(5, me.nerve)}" value="${Math.min(10, Math.max(5, me.nerve))}" ${me.nerve < 5 ? 'disabled' : ''}><output id="dso"></output></div></label>
+      <label>Their stake <span class="hint" id="tshint">(pick a player first)</span>
+        <div class="stakerow"><input name="tstake" type="range" min="5" max="5" value="5" disabled><output id="dto"></output></div></label>
+      <p class="hint" id="pothint"></p>
+      <button class="btn fire" type="submit" id="dsend" disabled>Send dare</button>
+      ${me.nerve < 5 ? '<p class="warn">You need at least 5 Nerve to stake.</p>' : ''}
+      <p class="hint">One attempt only. They prove it with one live photo showing the dare code; you judge it. You have 24 h to judge, then it counts as approved.</p>
+    </form>`, 'dare');
+  badge();
+  const form = $('#df');
+  wireDeadline(form, presets);
+  let target = null;
+  const stake = form.stake, tstake = form.tstake;
+  const upd = () => {
+    $('#dso').textContent = stake.value;
+    $('#dto').textContent = target ? tstake.value : '–';
+    $('#pothint').textContent = target ? `Pot ${+stake.value + +tstake.value} Nerve. They survive: they take it all. They fail: it all comes back to you.` : '';
+    $('#dsend').disabled = !target || me.nerve < 5 || (target && target.nerve < 5);
+  };
+  stake.oninput = upd; tstake.oninput = upd;
+  const pick = (p) => {
+    target = p;
+    $('#dres').innerHTML = '';
+    const pk = $('#dpick');
+    pk.hidden = false;
+    pk.innerHTML = `<span>Daring <b>${esc(p.display_name)}</b> · ${p.nerve} Nerve</span><button type="button" class="link" id="unpick">change</button>`;
+    $('#unpick').onclick = () => { target = null; pk.hidden = true; tstake.disabled = true; $('#tshint').textContent = '(pick a player first)'; $('#dq').focus(); upd(); };
+    tstake.max = Math.max(5, p.nerve); tstake.value = Math.min(+tstake.max, Math.max(5, +stake.value));
+    tstake.disabled = p.nerve < 5;
+    $('#tshint').textContent = p.nerve < 5 ? '(they have under 5 Nerve, so they cannot stake)' : `(5 – ${p.nerve} Nerve, held when they accept)`;
+    upd();
+  };
+  let qt = null;
+  $('#dq').oninput = (e) => {
+    clearTimeout(qt);
+    const v = e.target.value.trim();
+    if (v.length < 2) { $('#dres').innerHTML = ''; return; }
+    qt = setTimeout(async () => {
+      const { data, error } = await sb.rpc('find_players', { p_query: v });
+      if (error) return toast(errMsg(error), 'bad');
+      if (e.target.value.trim() !== v) return;
+      $('#dres').innerHTML = data.length ? data.map((p, i) => `<button type="button" class="res" data-i="${i}"><b>${esc(p.display_name)}</b><span>${p.nerve} Nerve</span></button>`).join('')
+        : `<p class="hint">No player found${v.includes('@') ? ' with that exact email' : ''}.</p>`;
+      $('#dres').querySelectorAll('.res').forEach((b) => (b.onclick = () => pick(data[+b.dataset.i])));
+    }, 250);
+  };
+  upd();
+  if (preTarget && preTarget !== session.user.id) {
+    const { data } = await sb.from('profiles').select('id,display_name,nerve').eq('id', preTarget).maybeSingle();
+    if (data) pick(data);
+  }
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!target) return toast('Pick a player to dare', 'bad');
+    const deadline = new Date(form.deadline.value);
+    const diff = deadline - Date.now();
+    if (isNaN(diff) || diff < MIN_MS - 30000) return toast('Deadline must be at least 15 minutes away', 'bad');
+    if (diff > MAX_MS) return toast('Deadline can be at most 7 days away', 'bad');
+    const btn = $('#dsend'); btn.disabled = true;
+    const { data, error } = await sb.rpc('send_dare', {
+      p_target: target.id, p_task: form.task.value, p_deadline: deadline.toISOString(),
+      p_stake: +stake.value, p_target_stake: +tstake.value,
+    });
+    if (error) { btn.disabled = false; return toast(errMsg(error), 'bad'); }
+    toast(`Dare sent to ${target.display_name}`, 'ok');
+    location.hash = `#/dare/${data.id}`;
+  };
+}
+
+async function viewDare(id) {
+  await sweepDares();
+  await loadMe();
+  const uid = session.user.id;
+  const { data: d, error } = await sb.from('dares').select('*').eq('id', id).maybeSingle();
+  if (error || !d) { currentDare = null; app.innerHTML = shell('<div class="empty card" id="darenf">Dare not found.</div>', 'dare'); return; }
+  currentDare = { id: d.id, status: d.status, ai_verdict: d.ai_verdict };
+  if ((d.challenger_id === uid && !d.seen_challenger) || (d.target_id === uid && !d.seen_target)) await sb.rpc('mark_dare_seen', { p_dare: id });
+  const names = await namesFor([d.challenger_id, d.target_id]);
+  const iAmCh = d.challenger_id === uid;
+  const chName = esc(iAmCh ? 'You' : names[d.challenger_id]?.display_name || 'Challenger');
+  const tgName = esc(!iAmCh ? 'you' : names[d.target_id]?.display_name || 'Target');
+  const pot = d.challenger_stake + d.target_stake;
+  const clk = dareClock(d);
+  const left = new Date(d.deadline) - Date.now();
+
+  // An upload that never got recorded (app closed mid-send): let the target finish it.
+  let pendingUpload = null;
+  if (!iAmCh && d.status === 'accepted') {
+    const { data: objs } = await sb.storage.from('dare-proofs').list(`${uid}/${d.id}`, { limit: 5, sortBy: { column: 'created_at', order: 'asc' } });
+    if (objs?.length) pendingUpload = `${uid}/${d.id}/${objs[0].name}`;
+  }
+  let photoUrl = null;
+  if (d.proof_path) {
+    const { data: su } = await sb.storage.from('dare-proofs').createSignedUrl(d.proof_path, 600);
+    photoUrl = su?.signedUrl || null;
+  }
+  const aiTxt = { pass: 'AI: looks good', fail: 'AI: doubts it', unavailable: 'AI unavailable', pending: 'AI checking…', none: 'not AI-checked' }[d.ai_verdict];
+  const aiBox = d.proof_path ? `<div class="ai ${d.ai_verdict}"><span class="pill v-${d.ai_verdict}">${aiTxt}</span>
+      ${d.ai_reason ? `<p>${esc(d.ai_reason)}</p>` : ''}<p class="hint">Advisory only. The challenger decides.</p></div>` : '';
+
+  const outcome = {
+    survived: `<div class="result win">SURVIVED<small>${iAmCh ? `${tgName} took` : 'You took'} the ${pot} Nerve pot · streak +1 · ${d.resolved_by === 'auto_approved' ? 'auto-approved after 24 h' : 'approved by the challenger'}${d.review_note ? ` · “${esc(d.review_note)}”` : ''}</small></div>`,
+    kia: `<div class="result dead">KIA<small>${d.resolved_by === 'no_proof' ? 'No proof before the deadline' : `Rejected: “${esc(d.review_note || '')}”`} · ${iAmCh ? `you got the ${pot} Nerve pot` : `${chName} took the ${pot} Nerve pot`}</small></div>`,
+    declined: `<div class="result meh">DECLINED<small>${d.challenger_stake} Nerve went back to ${iAmCh ? 'you' : chName}</small></div>`,
+    expired: `<div class="result meh">EXPIRED<small>Nobody answered in time · ${d.challenger_stake} Nerve went back to ${iAmCh ? 'you' : chName}</small></div>`,
+  }[d.status] || '';
+
+  let actions = '';
+  if (!iAmCh && d.status === 'pending') {
+    actions = `<p class="hint">Accepting holds <b>${d.target_stake}</b> of your ${me.nerve} Nerve. You get one attempt before the deadline.</p>
+      <div class="actions row"><button class="btn fire" id="accbtn" ${d.target_stake > me.nerve ? 'disabled' : ''}>Accept (${d.target_stake})</button><button class="btn ghost" id="decbtn">Decline</button></div>
+      ${d.target_stake > me.nerve ? '<p class="warn">Not enough Nerve to accept.</p>' : ''}`;
+  } else if (!iAmCh && d.status === 'accepted' && pendingUpload) {
+    actions = `<p class="warn">Your photo was uploaded but not handed in yet.</p><button class="btn fire" id="finishbtn">Finish sending my proof</button>`;
+  } else if (!iAmCh && d.status === 'accepted' && left > 0) {
+    actions = `<div class="oneshot-box"><div class="oneshot-big">ONE SHOT</div>
+        <p>You get exactly <b>one</b> photo. It must show the dare done <b>and</b> the code <b>${esc(d.code)}</b>. No retries after you send.</p></div>
+      <button class="btn fire xl" id="shotbtn">Take my one shot</button>`;
+  } else if (iAmCh && d.status === 'review') {
+    actions = `<h3 class="sec">Your verdict</h3>
+      <textarea id="rnote" maxlength="200" rows="2" placeholder="Reason (required to reject)"></textarea>
+      <div class="actions row"><button class="btn fire" id="appbtn">Approve</button><button class="btn ghost danger" id="rejbtn" disabled>Reject · KIA</button></div>
+      <p class="hint">Approve: they take the ${pot} Nerve pot. Reject: they are KIA and the pot is yours. No answer in 24 h counts as approved.</p>`;
+  }
+
+  app.innerHTML = shell(`
+    <article class="detail card dare ${d.status === 'kia' ? 'ashed' : ''}">
+      <div class="lbl">Dare code · must be visible in the proof photo</div>
+      <div class="code xl">${esc(d.code)}</div>
+      <h2>${esc(d.task)}</h2>
+      <p class="hint">${chName} dared ${tgName}</p>
+      ${clk ? `<div class="countrow"><span class="count xl" data-deadline="${clk.at}" data-endtext="${clk.end}">${fmtLeft(new Date(clk.at) - Date.now())}</span><div class="lbl">${clk.lbl}</div></div>` : ''}
+      <dl class="meta">
+        <div><dt>Deadline</dt><dd>${fmtDate(d.deadline)}</dd></div>
+        <div><dt>Pot</dt><dd>${pot} Nerve</dd></div>
+        <div><dt>${iAmCh ? 'Your' : 'Their'} stake</dt><dd>${d.challenger_stake}</dd></div>
+        <div><dt>${iAmCh ? 'Their' : 'Your'} stake</dt><dd>${d.target_stake}${d.status === 'pending' ? ' (on accept)' : ''}</dd></div>
+        ${d.proof_taken_at ? `<div class="wide"><dt>Photo taken (server time)</dt><dd>${fmtDate(d.proof_taken_at)}</dd></div>` : ''}
+      </dl>
+      ${outcome}
+      ${d.status === 'review' && !iAmCh ? `<div class="result meh">PROOF SENT<small>Waiting for ${chName}'s verdict. No answer in 24 h counts as approved.</small></div>` : ''}
+      ${d.status === 'accepted' && iAmCh ? `<div class="result meh">ACCEPTED<small>${tgName} has until the deadline to send one photo.</small></div>` : ''}
+      ${d.status === 'pending' && iAmCh ? `<div class="result meh">SENT<small>Waiting for ${tgName} to accept. Unanswered at the deadline: your ${d.challenger_stake} comes back.</small></div>` : ''}
+      ${photoUrl ? `<img class="witimg" id="dimg" src="${esc(photoUrl)}" alt="Proof photo">` : ''}
+      ${aiBox}
+      ${actions}
+    </article>`, 'dare');
+  startTicker();
+  badge();
+
+  $('#accbtn') && ($('#accbtn').onclick = async () => {
+    $('#accbtn').disabled = true;
+    const { error: e } = await sb.rpc('respond_dare', { p_dare: id, p_accept: true });
+    if (e) { $('#accbtn').disabled = false; return toast(errMsg(e), 'bad'); }
+    toast('Accepted. One shot. Make it count.', 'ok'); viewDare(id);
+  });
+  $('#decbtn') && ($('#decbtn').onclick = async () => {
+    if (!confirm('Decline this dare? Their stake goes back to them.')) return;
+    const { error: e } = await sb.rpc('respond_dare', { p_dare: id, p_accept: false });
+    if (e) return toast(errMsg(e), 'bad');
+    toast('Declined.', 'ok'); viewDare(id);
+  });
+  const handIn = async (path, hint) => {
+    hint && hint('Handing in your proof…');
+    const res = await invokeFn('dare-proof', { dare_id: id, path });
+    toast(`Proof sent. ${res.ai_verdict === 'pass' ? 'AI: looks good.' : res.ai_verdict === 'fail' ? 'AI has doubts (advisory).' : ''} The challenger decides.`, 'ok');
+    viewDare(id);
+  };
+  $('#finishbtn') && ($('#finishbtn').onclick = async () => {
+    $('#finishbtn').disabled = true;
+    try { await handIn(pendingUpload); } catch (err) { $('#finishbtn').disabled = false; toast(errMsg(err), 'bad'); }
+  });
+  $('#shotbtn') && ($('#shotbtn').onclick = () => confirmOneShot(d, () => {
+    let uploaded = null;
+    openCamera({
+      code: d.code, oneShot: true,
+      submit: async (blob, hint) => {
+        if (!uploaded) {
+          const path = `${uid}/${d.id}/${crypto.randomUUID()}.jpg`;
+          const up = await sb.storage.from('dare-proofs').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+          if (up.error) throw new Error(/row-level|policy|security/i.test(up.error.message) ? 'Upload refused: the dare is closed or a photo was already sent.' : up.error.message);
+          uploaded = path;
+        }
+        await handIn(uploaded, hint);
+      },
+    });
+  }));
+  const rnote = $('#rnote');
+  rnote && (rnote.oninput = () => { $('#rejbtn').disabled = rnote.value.trim().length < 3; });
+  const review = async (approve) => {
+    const note = rnote.value.trim();
+    if (!approve && note.length < 3) return toast('A rejection needs a reason', 'bad');
+    if (!approve && !confirm('Reject this proof? They will be KIA.')) return;
+    $('#appbtn').disabled = true; $('#rejbtn').disabled = true;
+    const { error: e } = await sb.rpc('review_dare', { p_dare: id, p_approve: approve, p_reason: note || null });
+    if (e) { $('#appbtn').disabled = false; $('#rejbtn').disabled = note.length < 3; return toast(errMsg(e), 'bad'); }
+    toast(approve ? 'Approved. They survive.' : 'Rejected. KIA.', 'ok'); viewDare(id);
+  };
+  $('#appbtn') && ($('#appbtn').onclick = () => review(true));
+  $('#rejbtn') && ($('#rejbtn').onclick = () => review(false));
+  $('#dimg') && ($('#dimg').onclick = () => { const ov = document.createElement('div'); ov.className = 'overlay'; ov.innerHTML = `<img alt="Proof photo" src="${esc(photoUrl)}"><button class="btn ghost">Close</button>`; ov.onclick = () => ov.remove(); document.body.appendChild(ov); });
+}
+
+function confirmOneShot(d, go) {
+  const ov = document.createElement('div');
+  ov.className = 'overlay oneshot-warn';
+  ov.innerHTML = `
+    <div class="oneshot-big xl">ONE SHOT</div>
+    <p>This dare allows exactly <b>one</b> proof photo.</p>
+    <ul><li>Have the dare done, in frame.</li><li>Write <b class="code sm">${esc(d.code)}</b> on paper or a screen and get it in the shot.</li><li>Once you send it, there is no retry. A rejected or missing proof is KIA.</li></ul>
+    <div class="actions row"><button class="btn fire" id="osgo">I'm ready</button><button class="btn ghost" id="osno">Not yet</button></div>`;
+  document.body.appendChild(ov);
+  $('#osno', ov).onclick = () => ov.remove();
+  $('#osgo', ov).onclick = () => { ov.remove(); go(); };
+}
+
+async function viewRanks() {
+  await loadMe();
+  currentDare = null;
+  const { data: rows, error } = await sb.rpc('get_leaderboard', { p_limit: 100 });
+  if (error) throw error;
+  const uid = session.user.id;
+  const mine = rows.find((r) => r.id === uid);
+  app.innerHTML = shell(`
+    <h2 class="sec">KIA leaderboard</h2>
+    <p class="hint">Ranked by dares survived. Tap a player for their Wall of KIA.</p>
+    ${mine ? `<div class="hero sm"><div><div class="big">#${mine.rank}</div><div class="lbl">Your rank</div></div><div><div class="big">${mine.dares_survived}</div><div class="lbl">Survived</div></div><div><div class="big kiat">${mine.kia}</div><div class="lbl">KIA</div></div></div>` : ''}
+    <div class="card board">
+      <div class="brow head"><span>#</span><span>Player</span><span>Survived</span><span>KIA</span><span>Nerve</span></div>
+      ${rows.map((r) => `<a class="brow ${r.id === uid ? 'me' : ''}" href="#/u/${r.id}" data-uid="${r.id}">
+        <span class="rk">${r.rank}</span><span class="nm">${esc(r.display_name)}${r.id === uid ? ' <small>(you)</small>' : ''}</span>
+        <span class="sv">${r.dares_survived}</span><span class="kia ${r.kia ? 'kiat' : ''}">${r.kia}</span><span>${r.nerve}</span></a>`).join('')}
+    </div>
+    ${!mine ? '<p class="hint">You are outside the top 100.</p>' : ''}
+  `, 'ranks');
+  badge();
+}
+
 // ------------------------------------------------------------------ router
 async function route() {
   if (!session) return viewAuth();
@@ -550,6 +954,10 @@ async function route() {
   try {
     let m;
     if ((m = h.match(/^#\/fuse\/([0-9a-f-]{36})/))) await viewFuse(m[1]);
+    else if ((m = h.match(/^#\/dare\/send(?:\/([0-9a-f-]{36}))?/))) await viewDareSend(m[1]);
+    else if ((m = h.match(/^#\/dare\/([0-9a-f-]{36})/))) await viewDare(m[1]);
+    else if ((m = h.match(/^#\/dare(?:\/(in|out|review))?/))) await viewDareList(m[1]);
+    else if (h.startsWith('#/ranks')) await viewRanks();
     else if ((m = h.match(/^#\/u\/([0-9a-f-]{36})/))) await viewProfile(m[1]);
     else if (h.startsWith('#/light')) await viewLight();
     else if (h.startsWith('#/witness')) await viewWitness();
@@ -567,7 +975,7 @@ let booted = false;
 sb.auth.onAuthStateChange((_evt, s) => {
   const was = session?.user?.id;
   session = s;
-  if (!booted || (s?.user?.id) !== was) { booted = true; setTimeout(route, 0); }
+  if (!booted || (s?.user?.id) !== was) { booted = true; setTimeout(route, 0); startRealtime(); }
 });
 
 // Re-sweep every minute while open, so burned fuses flip without a reload.
@@ -575,6 +983,12 @@ clearInterval(sweepTimer);
 sweepTimer = setInterval(() => {
   if (!session || document.hidden) return;
   const h = location.hash || '#/';
+  if (h.startsWith('#/dare') && !h.startsWith('#/dare/send')) {
+    const anyDue = [...document.querySelectorAll('[data-deadline]')].some((el) => new Date(el.dataset.deadline) < Date.now());
+    if (anyDue) route(); else badge();
+    return;
+  }
+  badge();
   if (h === '#/' || h === '#' || h.startsWith('#/fuse/')) {
     const anyDue = [...document.querySelectorAll('[data-deadline]')].some((el) => new Date(el.dataset.deadline) < Date.now());
     if (anyDue) route();

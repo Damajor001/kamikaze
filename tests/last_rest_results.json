@@ -7,7 +7,7 @@
   {
     "name": "burned forfeit visible on A's public profile (to B)",
     "ok": true,
-    "detail": "[{'stake': 10, 'title': 'Cron burn test', 'burned_at': '2026-12-02T05:21:00.015206+00:00', 'forfeit_note': 'cron forfeit'}]"
+    "detail": "[{'stake': 10, 'title': 'Cron burn test', 'burned_at': '2026-12-02T07:07:00.040915+00:00', 'forfeit_note': 'cron forfeit'}]"
   },
   {
     "name": "B cannot read A's fuses",

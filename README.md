@@ -2,6 +2,8 @@
 
 Commit, then risk losing it. Stage 1: **Burn** — light a fuse on a task, stake Nerve, prove it with a live
 photo showing the task and your fuse code, or it burns (stake lost, streak reset, forfeit made public).
+Stage 2: **Dare** — dare another player, both sides stake Nerve, they get ONE photo to prove it and you judge it.
+Survive and they take the pot; fail and they're KIA on the leaderboard.
 
 PWA (Vite + vanilla JS) on Supabase (Postgres + RLS, Storage, Edge Functions, pg_cron) with a Groq vision check.
 See [BUILD.md](BUILD.md) for architecture, schema, deploy and tests.

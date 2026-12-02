@@ -1,6 +1,6 @@
 // KAMIKAZE service worker: app shell cache, network-first for pages,
 // cache-first for hashed assets. Never caches Supabase API/storage calls.
-const CACHE = 'kamikaze-v1';
+const CACHE = 'kamikaze-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

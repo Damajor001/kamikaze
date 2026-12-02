@@ -107,11 +107,18 @@ try {
     await A.click('#uncbtn');
     await A.waitForSelector('.result.meh', { timeout: 15000 });
     check('finish unchecked returns stake, no bonus (nerve 105)', (await A.textContent('#nerve')).trim() === '105');
-  } else check('finish unchecked available when AI unavailable', false, 'button missing (AI key set?)');
+  } else {
+    // GROQ_API_KEY is set, so the fake-camera test pattern gets a real "AI fail" instead of "unavailable".
+    // Correct behaviour then: no unchecked option, attempt used, fuse stays live, stake still held.
+    const v = (await A.textContent('.proof .pill')).trim();
+    check('AI fail (live model): no unchecked option, 4 tries left, stake held (95)',
+      v === 'AI fail' && !(await A.isVisible('#uncbtn')) && (await A.textContent('.detail')).includes('4 / 5') && (await A.textContent('#nerve')).trim() === '95', v);
+  }
+  const finished = (await A.textContent('#nerve')).trim() === '105' ? 2 : 1;
 
   // history + profile render
   await A.click('[data-tab=history]'); await A.waitForSelector('.hist');
-  check('history lists finished fuses', (await A.$$('.hist')).length === 2);
+  check('history lists finished fuses', (await A.$$('.hist')).length === finished, finished);
   await A.click('[data-tab=profile]'); await A.waitForSelector('.prof');
   await shot(A, '09-profile');
 } catch (e) {

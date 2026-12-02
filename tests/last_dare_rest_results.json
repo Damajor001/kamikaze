@@ -1,0 +1,190 @@
+{
+  "at": "2026-12-02T07:05:51Z",
+  "ai_advisory": {
+    "verdict": "pass",
+    "reason": "The photo clearly shows the dare code written on a sheet of paper.",
+    "secs": 2.9
+  },
+  "results": [
+    {
+      "name": "REST: self-dare blocked",
+      "ok": true,
+      "detail": "You cannot dare yourself"
+    },
+    {
+      "name": "REST: over-balance stake blocked",
+      "ok": true,
+      "detail": "Stake (500) is more than your Nerve (100)"
+    },
+    {
+      "name": "REST: anon cannot send a dare",
+      "ok": true,
+      "detail": "(401, 'permission denied for function send_dare')"
+    },
+    {
+      "name": "REST: anon cannot search players",
+      "ok": true,
+      "detail": "(401, 'permission denied for function find_players')"
+    },
+    {
+      "name": "REST: email search returns the player, never the email",
+      "ok": true,
+      "detail": "[{'id': '41cf718a-bed4-48a3-bc8d-f1f2b1b9fa05', 'display_name': 'Tester a', 'nerve': 100}]"
+    },
+    {
+      "name": "REST: B accepts",
+      "ok": true,
+      "detail": "accepted"
+    },
+    {
+      "name": "dare-proof refuses unauthenticated calls",
+      "ok": true,
+      "detail": "(401, {'error': 'Not signed in'})"
+    },
+    {
+      "name": "C (not the target) cannot upload a proof for the dare",
+      "ok": true,
+      "detail": "(400, {'statusCode': '403', 'error': 'Unauthorized', 'message': 'new row violates row-level security policy', 'code': 'AccessDenied'})"
+    },
+    {
+      "name": "C cannot upload into B's folder",
+      "ok": true,
+      "detail": "(400, {'statusCode': '403', 'error': 'Unauthorized', 'message': 'new row violates row-level security policy', 'code': 'AccessDenied'})"
+    },
+    {
+      "name": "B uploads the one proof photo",
+      "ok": true,
+      "detail": "(200, {'Key': 'dare-proofs/e3819f50-2c60-45e4-b145-5c1fd1d5d7d0/ae3678d8-d6d4-4aa6-88b2-8c6228efc3ea/71208586-085d-4b18-91c6-892102ef23f8.jpg', 'Id': 'be3ae1cd-f938-4142-b12f-26d43c738cee', 'version': 'fce630a4-2e73-4f2e-bfcb-835865ad1bd3'}"
+    },
+    {
+      "name": "B's second upload refused (one shot)",
+      "ok": true,
+      "detail": "(400, {'statusCode': '403', 'error': 'Unauthorized', 'message': 'new row violates row-level security policy', 'code': 'AccessDenied'})"
+    },
+    {
+      "name": "dare-proof refuses a non-target caller",
+      "ok": true,
+      "detail": "(400, {'error': 'Dare not found'})"
+    },
+    {
+      "name": "dare-proof records proof -> review; AI advisory stored",
+      "ok": true,
+      "detail": "{'verdict': 'pass', 'reason': 'The photo clearly shows the dare code written on a sheet of paper.', 'secs': 2.9}"
+    },
+    {
+      "name": "real AI advisory on a paper photo with the code = pass",
+      "ok": true,
+      "detail": "{'verdict': 'pass', 'reason': 'The photo clearly shows the dare code written on a sheet of paper.', 'secs': 2.9}"
+    },
+    {
+      "name": "second dare-proof submission blocked",
+      "ok": true,
+      "detail": "(400, {'error': 'Proof already submitted. One shot only'})"
+    },
+    {
+      "name": "challenger can open the proof photo",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "third party cannot open the proof photo",
+      "ok": true,
+      "detail": "(400, {'statusCode': '404', 'error': 'not_found', 'message': 'Object not found', 'code': 'NoSuchKey'})"
+    },
+    {
+      "name": "anon cannot open the proof photo",
+      "ok": true,
+      "detail": "400"
+    },
+    {
+      "name": "third party cannot read the dare row",
+      "ok": true,
+      "detail": "(200, [])"
+    },
+    {
+      "name": "anon cannot read dares",
+      "ok": true,
+      "detail": "(401, {'code': '42501', 'details': None, 'hint': 'Grant the required privileges to the current role with: GRANT SELECT ON public.dares TO anon;', 'message': 'permission denied for table dares'})"
+    },
+    {
+      "name": "target cannot PATCH the dare",
+      "ok": true,
+      "detail": "(403, 'permission denied for table dares')"
+    },
+    {
+      "name": "player cannot PATCH own counters",
+      "ok": true,
+      "detail": "(403, 'permission denied for table profiles')"
+    },
+    {
+      "name": "client cannot call internal submit_dare_proof_internal",
+      "ok": true,
+      "detail": "(403, 'permission denied for function submit_dare_proof_internal')"
+    },
+    {
+      "name": "client cannot call internal set_dare_ai",
+      "ok": true,
+      "detail": "(403, 'permission denied for function set_dare_ai')"
+    },
+    {
+      "name": "client cannot call internal dare_sweep",
+      "ok": true,
+      "detail": "(403, 'permission denied for function dare_sweep')"
+    },
+    {
+      "name": "client cannot call internal _dare_survive",
+      "ok": true,
+      "detail": "(403, 'permission denied for function _dare_survive')"
+    },
+    {
+      "name": "client cannot call internal _dare_kia",
+      "ok": true,
+      "detail": "(403, 'permission denied for function _dare_kia')"
+    },
+    {
+      "name": "target cannot approve own proof (REST)",
+      "ok": true,
+      "detail": "Only the challenger can judge this proof"
+    },
+    {
+      "name": "REST: reject without a reason blocked",
+      "ok": true,
+      "detail": "A rejection needs a reason"
+    },
+    {
+      "name": "leaderboard readable by any signed-in player",
+      "ok": true,
+      "detail": "4"
+    },
+    {
+      "name": "leaderboard not readable signed-out",
+      "ok": true,
+      "detail": "(401, \"{'code': '42501', 'details': None, 'hint': None, 'message': 'permission denied f\")"
+    },
+    {
+      "name": "pg_cron: 24 h unreviewed proof auto-approved",
+      "ok": true,
+      "detail": "[{'status': 'survived', 'resolved_by': 'auto_approved', 'payout': 20}]"
+    },
+    {
+      "name": "pg_cron: unanswered dare expired",
+      "ok": true,
+      "detail": "[{'status': 'expired', 'resolved_by': 'expired'}]"
+    },
+    {
+      "name": "pg_cron: accepted dare with no proof -> KIA",
+      "ok": true,
+      "detail": "[{'status': 'kia', 'resolved_by': 'no_proof'}]"
+    },
+    {
+      "name": "Nerve after cron outcomes (A 98, B 102, survived 1, KIA 1)",
+      "ok": true,
+      "detail": "([{'nerve': 98}], [{'nerve': 102, 'streak': 1, 'dares_survived': 1, 'kia': 1}])"
+    },
+    {
+      "name": "Wall of KIA visible to a third party, task + challenger only",
+      "ok": true,
+      "detail": "[{'at': '2026-12-02T07:05:00.035294+00:00', 'task': 'Cron no-proof test', 'challenger': 'Tester a'}]"
+    }
+  ]
+}

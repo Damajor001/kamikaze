@@ -1,4 +1,4 @@
-# KAMIKAZE — Stage 1 build (sign-up + Burn)
+# KAMIKAZE — Stage 1 (sign-up + Burn) + Stage 2 (Dare)
 
 Commit, then risk losing it. Light a fuse on a task, stake Nerve, prove it with a live photo that shows the
 task **and** the fuse code, or the fuse burns.
@@ -13,6 +13,9 @@ task **and** the fuse code, or the fuse burns.
  getUserMedia camera ─▶ JPEG ─▶ Storage ─────────────▶   Storage bucket "proofs" (private, 6 MB, images only)
                               └─▶ functions.invoke ──▶   Edge function check-proof ──▶ Groq vision (qwen/qwen3.8-27b)
                                                          pg_cron "kamikaze-burn-expired" every minute
+ Dare tab / Ranks tab ──RPC──────────────────────────▶   dares table (RLS: the two parties only) + dare RPCs
+ one-shot camera ─▶ JPEG ─▶ Storage "dare-proofs" ───▶   Edge function dare-proof ──▶ Groq (advisory only)
+ inbox badge ◀── Realtime postgres_changes (dares) ──    pg_cron "kamikaze-dare-sweep" every minute
 ```
 
 Static hosting: any static host. `vite.config.js` uses `base: './'`, so one build works at `/` (Netlify) or
@@ -62,6 +65,57 @@ Client-callable RPCs (granted to `authenticated`): `light_fuse`, `send_to_witnes
 Service-role only: `submit_proof_internal`, `apply_ai_verdict`, `burn_expired`. Helpers `_survive`, `_burn`,
 `_fuse_code` are not callable by clients.
 
+## Stage 2: Dare (`supabase/migrations/0002_stage2_dare.sql`)
+
+A player dares another existing player. Each side stakes Nerve; the target gets ONE proof photo; the challenger judges it.
+
+| Rule | Where |
+|---|---|
+| Find the target by display name (contains, max 10 results) or exact email. Emails are never returned | `find_players()` |
+| Send: task 1–120, deadline 15 min – 7 days, both stakes ≥ 5, challenger stake ≤ own Nerve, target stake ≤ target's Nerve. Self-dare blocked (function + table `check`). Challenger stake held on send. Code = WORD-NN via `_fuse_code()` | `send_dare()` |
+| Accept: target only, before the deadline, target stake ≤ current Nerve, held on accept. Decline: challenger refunded | `respond_dare()` |
+| Unanswered at the deadline → `expired`, challenger refunded | `dare_sweep()` (pg_cron every minute + `sweep_my_dares()` lazily) |
+| One shot: storage insert policy allows ONE object per dare folder `dare-proofs/<target>/<dare>/`, by the target, while the dare is `accepted` and before the deadline. `submit_dare_proof_internal` (service role, via edge function) only accepts the first photo, stamped by storage ≤ deadline → status `review` | `dare_upload_ok()` policy + `submit_dare_proof_internal()` |
+| AI check: advisory only. `dare-proof` runs the Burn vision prompt, stores pass/fail/unavailable + reason for the challenger. Never changes the outcome | `set_dare_ai()` |
+| Approve → target gets both stakes, streak +1 (best_streak updated), dares_survived +1 | `review_dare()` → `_dare_survive()` |
+| Reject (reason ≥ 3 chars required) → KIA: challenger gets both stakes, target KIA +1 | `review_dare()` → `_dare_kia()` |
+| No verdict 24 h after submission → auto-approved (same payout as approve) | `dare_sweep()` |
+| Accepted, no proof by the deadline → KIA | `dare_sweep()` |
+| Leaderboard: rank by dares survived (ties: fewer KIA), shows KIA + Nerve; signed-in only; top 100 | `get_leaderboard()` |
+| Wall of KIA: dares lost, task + challenger name + date only (never photos, never the rejection reason) | `get_public_profile()` → `kia_wall` |
+| Inbox badge: incoming to answer + proofs to review + unseen results | `dare_inbox()`, `mark_dare_seen()` |
+
+Schema: `profiles` + `dares_survived`, `kia`. `dares(id, challenger_id, target_id, task, deadline, challenger_stake, target_stake, code,
+status pending|accepted|review|survived|kia|declined|expired, accepted_at, proof_path unique, proof_taken_at (storage time),
+submitted_at (recorded time, starts the 24 h clock), ai_verdict none|pending|pass|fail|unavailable, ai_reason, review_note, reviewed_at,
+resolved_by approved|auto_approved|rejected|no_proof|declined|expired, winner_id, payout, resolved_at, seen_challenger, seen_target, created_at)`.
+
+RLS: `dares` select only where you are challenger or target; no write grants. Bucket `dare-proofs` (private, 6 MB, images):
+insert = `dare_upload_ok(name)`; read = the target's own folder, or the challenger for the recorded `proof_path` (`dare_photo_readable`).
+Client RPCs: `send_dare, respond_dare, review_dare, sweep_my_dares, find_players, mark_dare_seen, dare_inbox, get_leaderboard`.
+Service role only: `submit_dare_proof_internal, set_dare_ai, dare_sweep`. Helpers `_dare_*` are not callable by clients.
+Realtime: `public.dares` is in the `supabase_realtime` publication (RLS-filtered); the app also polls every 30 s.
+
+Edge function `dare-proof` (`supabase/functions/dare-proof/index.ts`, `verify_jwt=false`, auth checked in code):
+`POST {dare_id, path}` → records the one proof → runs the advisory AI check → returns `{status, ai_verdict, ai_reason}`.
+Retrying the call with the same uploaded path is safe if the first call dropped; a different path is refused.
+
+UI: tabs Fuses · Dare · Ranks · Witness · History · Profile. Dare tab segments Send dare / Incoming / Outgoing / To review
+(`#/dare/send[/<uid>]`, `#/dare/in|out|review`), detail `#/dare/<id>` with countdown (deadline, or the 24 h auto-approve clock in review),
+a big ONE SHOT box + confirm screen before the camera, and the challenger's verdict box (reject needs a reason).
+Public profiles show dare counts, the Wall of KIA, and a "Dare <name>" button. Leaderboard at `#/ranks`.
+
+Stage 2 judgement calls (change if you disagree):
+- The challenger sets **both** stakes when sending (min 5 each). The target sees them before accepting. The send also checks the
+  target's stake against their current Nerve, and accepting checks it again.
+- Retake is allowed on the capture screen **before** sending (nothing has been submitted yet); once a photo is uploaded there is no second.
+- A KIA does **not** reset the target's streak (the rules only say KIA +1); a survived dare adds to the same streak Burn uses.
+- **Grace for an upload that never got recorded** (app closed mid-send): if a photo was stamped by storage before the deadline, the
+  sweep waits up to 10 min for the edge function, then records it itself (AI = "not checked") so it goes to review, not KIA.
+  The target also gets a "Finish sending my proof" button for that case.
+- Max 5 unanswered dares from the same challenger to the same player (spam guard). No "withdraw" for a sent dare.
+- Rejection reasons are shown to both parties but kept off the public Wall of KIA. Decisions are final.
+
 ## Edge function `check-proof` (`supabase/functions/check-proof/index.ts`)
 
 `POST /functions/v1/check-proof {fuse_id, path}` with the user's access token.
@@ -81,8 +135,10 @@ Service-role only: `submit_proof_internal`, `apply_ai_verdict`, `burn_expired`. 
 npm ci && npm run build            # → dist/
 # DB (re-runnable):
 SUPABASE_ACCESS_TOKEN=sbp_... scripts/sql.sh supabase/migrations/0001_stage1_burn.sql
-# Edge function:
-SUPABASE_ACCESS_TOKEN=sbp_... scripts/deploy-function.sh
+SUPABASE_ACCESS_TOKEN=sbp_... scripts/sql.sh supabase/migrations/0002_stage2_dare.sql
+# Edge functions:
+SUPABASE_ACCESS_TOKEN=sbp_... scripts/deploy-function.sh check-proof
+SUPABASE_ACCESS_TOKEN=sbp_... scripts/deploy-function.sh dare-proof
 # Groq key (free at console.groq.com/keys): dashboard > Edge Functions > Secrets > GROQ_API_KEY, or
 SUPABASE_ACCESS_TOKEN=sbp_... scripts/set-groq-key.sh
 ```
@@ -100,21 +156,24 @@ Hosting:
 
 ## Tests (`tests/`)
 
+Last full run 2026-12-02 (Stage 2), all against the live project:
+
 | Suite | How | Last result |
 |---|---|---|
-| SQL outcome functions + RLS | `tests/outcomes_test.sql` via `scripts/sql.sh` (needs test users) | 26/26 pass (`last_sql_results.json`) |
-| Browser end-to-end (headless Chromium, fake camera) | `node tests/e2e.mjs http://localhost:4173/` after `npm run build && npx vite preview` | 13/13 pass, 0 console errors (`last_e2e_results.json`, `shots/`) |
-| **Live site smoke** (deployed URL): render, manifest, UI sign-up → Nerve 100, service worker, console errors | `node tests/live_signup.mjs https://damajor001.github.io/kamikaze/ <email> <pw>` (no proxy env) | 6/6 pass, 0 console errors, 2026-12-02 (`last_live_results.json`, `shots/live-*.png`) |
-| **Real AI check** (Groq via `check-proof`): light fuse, upload paper photo showing the code, invoke | `python3 tests/live_check_proof.py <email> <pw>` | verdict **pass** in 4.9 s, fuse → survived, reward 12, 2026-12-02 (`last_ai_check.json`) |
-| REST/RLS/storage/edge-function + live pg_cron burn | `python3 tests/rest_rls_test.py light`, push deadline back 11 min by SQL, wait ~60 s, `python3 tests/rest_rls_test.py check <fuse_id>` | 20/20 pass (`last_rest_results.json`) |
+| Stage 1 SQL outcomes + RLS | `scripts/sql.sh tests/outcomes_test.sql` | 26/26 (`last_sql_results.json`) |
+| Stage 1 browser e2e (2 users, fake camera) | `node tests/e2e.mjs http://localhost:4173/` after `npm run build && npx vite preview` | 13/13, 0 console errors (`last_e2e_results.json`). The finish-unchecked step now branches: with `GROQ_API_KEY` live the fake-camera pattern gets a real "AI fail", so the test checks the fail path (no unchecked option, 4/5 tries left). Unchecked itself is still covered in SQL |
+| Stage 1 REST/RLS/storage + live pg_cron burn | `python3 tests/rest_rls_test.py light` → push deadline −11 min → wait 60 s → `check <fuse_id>` | 20/20 (`last_rest_results.json`) |
+| **Stage 2 SQL outcomes + RLS** (3 users) | `scripts/sql.sh tests/dare_test.sql` | **46/46** (`last_dare_sql_results.json`): accept, decline, expire unanswered, approve, reject needs a reason, 24 h auto-approve, no proof before deadline, upload grace, proof after deadline, second submission, self-dare, over-balance (send + accept), third-party accept/review, RLS rows + photos, internal fns, inbox counts, leaderboard, Wall of KIA |
+| **Stage 2 REST/storage/edge/pg_cron** (real JWTs) | `python3 tests/dare_rest_test.py setup` → wait ~70 s → `check` | **36/36** (`last_dare_rest_results.json`): one-shot storage policy, photo privacy, edge-function auth, real Groq advisory = **pass** on a paper photo with the code (2.9 s), cron expire / no-proof KIA / 24 h auto-approve |
+| **Stage 2 browser e2e** (3 users A/B/C, fake camera) | `node tests/dare_e2e.mjs <url>` | **28/28**, 0 console errors (`last_dare_e2e_results.json`, `shots/dare-*.png`); live-site run in the table below |
+| Live site smoke / real AI check (Stage 1) | `tests/live_signup.mjs`, `tests/live_check_proof.py` | 6/6, AI pass (Stage 1 run) |
 
-Test users: `tests/create_test_users.sh` (admin API, secret key) → run suites → `tests/reset_test_users.sql` →
-delete the users (`DELETE /auth/v1/admin/users/<id>` or `delete from auth.users where email like 'kmz-test-%@example.com'`).
+Run any suite with no proxy env for the browser/REST parts (`env -u HTTPS_PROXY -u HTTP_PROXY ...`); SQL goes through the
+Management API. Test users: `tests/create_test_users.sh` (a, b, c; fetches the secret key via the Management API) →
+suites (`scripts/sql.sh tests/reset_test_users.sql` between them) → `tests/delete_test_users.sh` (removes storage objects, then
+the auth users; rows cascade; prints the remaining counts). Only `kmz-test-*@example.com` accounts are touched.
 
-`GROQ_API_KEY` is set (edge-function secret); a real Groq verdict has been confirmed. Live test user was deleted with the
-admin API after the run (storage object removed first; 0 rows left in auth/profiles/fuses/proofs/storage).
-
-Not yet tested: a real phone camera, iOS install prompt, a negative AI verdict (wrong code / no code) on the live model.
+Not yet tested: a real phone camera, iOS install prompt, Realtime on a flaky mobile network (polling covers it).
 
 ## Limits (free tiers)
 
@@ -124,5 +183,8 @@ Not yet tested: a real phone camera, iOS install prompt, a negative AI verdict (
   swap `GROQ_MODEL` secret without redeploying code.
 - Built-in Supabase SMTP is rate-limited, so email confirmation and password-reset emails are off / not built
   for the pilot. Add custom SMTP before public launch.
+- Dare: two near-simultaneous uploads could both pass the one-object storage check (no unique index possible on
+  `storage.objects`); only the first is ever recorded or judged. The AI check runs for every dare proof (Groq free quota).
+- Realtime needs the dares publication + a live websocket; if it drops, the badge and screens refresh on the 30 s poll.
 - Anti-cheat is "raise the cost", not proof: the fuse code + live camera + server time stop reused/stock photos,
   but a determined user can still stage a photo. Witness mode is the stronger check.

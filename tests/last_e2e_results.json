@@ -19,7 +19,7 @@
     {
       "name": "fuse lit, code shown big",
       "ok": true,
-      "detail": "STORM-07"
+      "detail": "FLARE-79"
     },
     {
       "name": "stake held (nerve 75)",
@@ -29,7 +29,7 @@
     {
       "name": "proof uploaded + checked by edge function",
       "ok": true,
-      "detail": "AI unavailable"
+      "detail": "AI fail"
     },
     {
       "name": "proof sent to witness, fuse in review",
@@ -52,14 +52,14 @@
       "detail": "105"
     },
     {
-      "name": "finish unchecked returns stake, no bonus (nerve 105)",
+      "name": "AI fail (live model): no unchecked option, 4 tries left, stake held (95)",
       "ok": true,
-      "detail": ""
+      "detail": "AI fail"
     },
     {
       "name": "history lists finished fuses",
       "ok": true,
-      "detail": ""
+      "detail": 1
     },
     {
       "name": "no console errors",
